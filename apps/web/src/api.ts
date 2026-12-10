@@ -88,6 +88,13 @@ export interface WorldReadModel {
   readonly settlements: readonly WorldSettlement[];
   readonly characters: readonly WorldCharacter[];
   readonly relations?: readonly DiplomaticRelation[];
+  readonly tradeRoutes?: readonly {
+    readonly id: string;
+    readonly fromSettlementId: string;
+    readonly toSettlementId: string;
+    readonly resource: "food" | "wood";
+    readonly amount: number;
+  }[];
   readonly armies?: readonly WorldArmy[];
 }
 
@@ -106,7 +113,13 @@ export interface ChronicleEvent {
 }
 
 async function readJson<T>(response: Response): Promise<T> {
-  const data = (await response.json()) as T & { message?: string };
+  const text = await response.text();
+  if (!text) {
+    throw new Error(
+      `API server unavailable (HTTP ${response.status}). Ensure @epoch/api is running on port 3001.`,
+    );
+  }
+  const data = JSON.parse(text) as T & { message?: string };
   if (!response.ok) {
     throw new Error(data.message ?? `Request failed (${response.status})`);
   }
@@ -152,11 +165,40 @@ export async function getWorldEvents(
 
 export type PlayerMode = "god" | "ruler" | "character" | "observer";
 
+export interface FilteredSettlementView {
+  readonly id: string;
+  readonly civilizationId: string;
+  readonly name: string;
+  readonly location: { readonly q: number; readonly r: number };
+  readonly population?: number;
+  readonly stock?: { readonly food: number; readonly wood: number };
+  readonly monthlyProduction?: { readonly food: number; readonly wood: number };
+  readonly redacted: boolean;
+}
+
+export interface FilteredArmyView {
+  readonly id: string;
+  readonly name: string;
+  readonly civilizationId: string;
+  readonly location: { readonly q: number; readonly r: number };
+  readonly unitCount?: number;
+  readonly fatigue?: number;
+  readonly redacted: boolean;
+}
+
+export interface FilteredWorldView {
+  readonly worldId: string;
+  readonly viewerMode: PlayerMode;
+  readonly settlements: readonly FilteredSettlementView[];
+  readonly armies: readonly FilteredArmyView[];
+}
+
 export async function joinWorldAsPlayer(
   worldId: string,
   playerId: string,
   mode: PlayerMode,
   civilizationId?: string,
+  characterId?: string,
 ): Promise<void> {
   await readJson<{ member: unknown }>(
     await fetch(`/api/v1/worlds/${worldId}/members`, {
@@ -166,9 +208,68 @@ export async function joinWorldAsPlayer(
         playerId,
         mode,
         ...(civilizationId ? { civilizationId } : {}),
+        ...(characterId ? { characterId } : {}),
       }),
     }),
   );
+}
+
+export async function getMemberWorldView(
+  worldId: string,
+  playerId: string,
+): Promise<FilteredWorldView> {
+  const data = await readJson<{ view: FilteredWorldView }>(
+    await fetch(
+      `/api/v1/worlds/${worldId}/view?playerId=${encodeURIComponent(playerId)}`,
+    ),
+  );
+  return data.view;
+}
+
+export async function createWorldInvitation(
+  worldId: string,
+  mode: PlayerMode,
+  civilizationId?: string,
+): Promise<{ readonly inviteCode: string }> {
+  const data = await readJson<{ invitation: { inviteCode: string } }>(
+    await fetch(`/api/v1/worlds/${worldId}/invitations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode,
+        ...(civilizationId ? { civilizationId } : {}),
+      }),
+    }),
+  );
+  return data.invitation;
+}
+
+export async function acceptWorldInvitation(
+  inviteCode: string,
+  playerId: string,
+): Promise<{ readonly worldId: string; readonly mode: PlayerMode }> {
+  const data = await readJson<{
+    member: { worldId: string; mode: PlayerMode };
+  }>(
+    await fetch(
+      `/api/v1/invitations/${encodeURIComponent(inviteCode)}/accept`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId }),
+      },
+    ),
+  );
+  return data.member;
+}
+
+export async function getWorldPresence(
+  worldId: string,
+): Promise<readonly string[]> {
+  const data = await readJson<{ presentPlayerIds: string[] }>(
+    await fetch(`/api/v1/worlds/${worldId}/presence`),
+  );
+  return data.presentPlayerIds;
 }
 
 export async function advanceWorldMonth(
@@ -193,7 +294,12 @@ export async function advanceWorldMonth(
 export async function executeWorldCommand(
   worldId: string,
   expectedRevision: number,
-  type: "world:diplomacy-action" | "world:resolve-battle",
+  type:
+    | "world:diplomacy-action"
+    | "world:resolve-battle"
+    | "world:move-army"
+    | "world:rest-army"
+    | "world:create-trade-route",
   payload: Record<string, unknown>,
 ): Promise<{
   readonly world: WorldReadModel;

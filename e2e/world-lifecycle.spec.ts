@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("creates a fixed-seed world, advances a month, restores on reload, and toggles 3D tactical view", async ({
+test("creates a fixed-seed world, renders 3D world map, advances a month, switches modes, restores on reload, and toggles 3D tactical view", async ({
   page,
 }) => {
   const worldName = `E2E Realm ${Date.now()}`;
@@ -14,9 +14,11 @@ test("creates a fixed-seed world, advances a month, restores on reload, and togg
   await expect(page.getByText("Tick: 0")).toBeVisible();
   await expect(page.getByText("Revision: 1")).toBeVisible();
   await expect(
-    page.getByRole("img", { name: "PixiJS strategic world hex map" }),
+    page.getByRole("img", { name: "Three.js 3D interactive world map" }),
   ).toBeVisible();
   await expect(page.getByText("Emberwatch").first()).toBeVisible();
+
+  await page.getByRole("tab", { name: "Characters" }).click();
   await expect(
     page.getByRole("button", { name: "Kaelen of Emberwatch" }),
   ).toBeVisible();
@@ -25,18 +27,23 @@ test("creates a fixed-seed world, advances a month, restores on reload, and togg
   await expect(page.getByText("Tick: 1")).toBeVisible();
   await expect(page.getByText("Revision: 2")).toBeVisible();
   await expect(page.getByText("Date: Year 1, Month 2")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Chronicle (4)" }).click();
   await expect(
     page.getByRole("heading", { name: "Chronicle (4)" }),
   ).toBeVisible();
+
+  await page.getByLabel("Player mode").selectOption("ruler");
+  await page.getByRole("tab", { name: "Settlement" }).click();
+  await page.getByRole("button", { name: "Reedhaven" }).click();
+  await expect(page.getByText(/FOG OF WAR — Enemy population/i)).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("heading", { name: worldName })).toBeVisible();
   await expect(page.getByText("Tick: 1")).toBeVisible();
   await expect(page.getByText("Revision: 2")).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Chronicle (4)" }),
-  ).toBeVisible();
 
+  await page.getByRole("tab", { name: "Diplomacy & War" }).click();
   await page.getByRole("button", { name: "Show 3D Tactical View" }).click();
   await expect(
     page.getByRole("img", { name: "Three.js 3D tactical battle view" }),

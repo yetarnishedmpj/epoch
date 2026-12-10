@@ -38,12 +38,35 @@ export interface WorldSettlement extends Settlement {
   readonly location: HexCoordinate;
 }
 
+export interface ArmyMovedEvent {
+  readonly type: "army:moved";
+  readonly armyId: string;
+  readonly to: HexCoordinate;
+}
+
+export interface ArmyRestedEvent {
+  readonly type: "army:rested";
+  readonly armyId: string;
+}
+
+export interface TradeRouteCreatedEvent {
+  readonly type: "trade:route-created";
+  readonly routeId: string;
+  readonly fromSettlementId: string;
+  readonly toSettlementId: string;
+  readonly resource: "food" | "wood";
+  readonly amount: number;
+}
+
 export type InitialWorldEvent =
   | SettlementEvent
   | CharacterEvent
   | TradeEvent
   | DiplomacyEvent
-  | BattleEvent;
+  | BattleEvent
+  | ArmyMovedEvent
+  | ArmyRestedEvent
+  | TradeRouteCreatedEvent;
 
 export interface InitialWorld {
   readonly id: string;

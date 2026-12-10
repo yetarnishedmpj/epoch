@@ -2,8 +2,11 @@ import type { WorldCommand } from "@epoch/contracts";
 import type { InitialWorld } from "./initial-world.js";
 import {
   ADVANCE_MONTH_COMMAND,
+  CREATE_TRADE_ROUTE_COMMAND,
   DIPLOMACY_ACTION_COMMAND,
+  MOVE_ARMY_COMMAND,
   RESOLVE_BATTLE_COMMAND,
+  REST_ARMY_COMMAND,
 } from "./world-command-processor.js";
 
 export type PlayerMode = "observer" | "ruler" | "character" | "god";
@@ -68,6 +71,35 @@ export function authorizeWorldCommand(
       return {
         allowed: false,
         reason: "ruler can only command armies of their own civilization",
+      };
+    }
+    return { allowed: true };
+  }
+  if (
+    command.type === MOVE_ARMY_COMMAND ||
+    command.type === REST_ARMY_COMMAND
+  ) {
+    const payload = command.payload as { armyId?: string } | undefined;
+    const army = world.armies.find((a) => a.id === payload?.armyId);
+    if (!army || army.civilizationId !== member.civilizationId) {
+      return {
+        allowed: false,
+        reason: "ruler can only command armies of their own civilization",
+      };
+    }
+    return { allowed: true };
+  }
+  if (command.type === CREATE_TRADE_ROUTE_COMMAND) {
+    const payload = command.payload as
+      | { fromSettlementId?: string }
+      | undefined;
+    const from = world.settlements.find(
+      (s) => s.id === payload?.fromSettlementId,
+    );
+    if (!from || from.civilizationId !== member.civilizationId) {
+      return {
+        allowed: false,
+        reason: "ruler can only originate trade routes from own settlements",
       };
     }
     return { allowed: true };

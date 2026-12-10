@@ -328,6 +328,19 @@
 - Restored local dev PostgreSQL + Redis containers (`docker compose up -d postgres redis`) and applied all 7 migrations (`npm run db:migrate`).
 - Remaining items outside this host: native `npm run tauri:build --workspace=@epoch/desktop` (requires Rust/Cargo) and provisioning production secrets on the target deployment host.
 
+## 2026-12-10 — 3D interactive world map, distinct player modes & tabbed UI redesign (`apps/web`)
+
+- Created `apps/web/src/world-3d.tsx`: Three.js 3D hex world map with elevation-extruded terrain, 3D forest trees, snow-capped mountains, 3D rivers, settlement keeps, army banners, `OrbitControls` (drag/zoom), and click-to-select raycasting.
+- Wired `getMemberWorldView` in `apps/web/src/api.ts` and redesigned `apps/web/src/main.tsx` + `styles.css` with a `3D World` / `2D Strategic` switcher, color-coded mode banners, real Fog-of-War redaction in `Ruler` mode, focused `Character` roleplay view, read-only `Observer` mode, and a 4-tab inspector (`Settlement`, `Characters`, `Diplomacy & War`, `Chronicle`).
+- Verified `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (45/45), and `npm run test:e2e` (1/1 Playwright Chromium) all passing.
+
+## 2026-12-10 — Gameplay polish: 3D nameplates, tile inspection, trade routes, army march/rest & invites
+
+- Added `world:move-army`, `world:rest-army`, and `world:create-trade-route` to `packages/world/src/world-command-processor.ts`, `multiplayer.ts`, and `apps/api/src/server.ts`.
+- Added floating `THREE.Sprite` settlement nameplates and hex tile click inspection (`terrain`, `resource`, `river`) to `apps/web/src/world-3d.tsx`.
+- Added onboarding preset cards, settlement market prices & trade route creation, character council dialogue, army march/rest controls, multiplayer presence count, and invite creation/acceptance in `apps/web/src/main.tsx`.
+- Re-verified `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (45/45), `npm run test:integration` (14/14), and `npm run test:e2e` (1/1) all passing.
+
 ## 2026-12-10 — Native Tauri 2 desktop build & installers (EPIC 09)
 
 - Generated the Tauri 2 icon set (`apps/desktop/src-tauri/icons/`) and configured `bundle.icon` in `apps/desktop/src-tauri/tauri.conf.json`.
@@ -426,6 +439,19 @@
 - Booted the full `docker-compose.prod.yml` stack (`postgres`, `redis`, `migrate`, `api`, `web` Nginx proxy on port `8080`), verified `GET http://localhost:8080/ready` (`ready / ok`) and `POST http://localhost:8080/api/v1/worlds` (`Prod Smoke Realm`), and tore down the test stack cleanly (`down -v`).
 - Restored local dev PostgreSQL + Redis containers (`docker compose up -d postgres redis`) and applied all 7 migrations (`npm run db:migrate`).
 - Remaining items outside this host: native `npm run tauri:build --workspace=@epoch/desktop` (requires Rust/Cargo) and provisioning production secrets on the target deployment host.
+
+## 2026-12-10 — 3D interactive world map, distinct player modes & tabbed UI redesign (`apps/web`)
+
+- Created `apps/web/src/world-3d.tsx`: Three.js 3D hex world map with elevation-extruded terrain, 3D forest trees, snow-capped mountains, 3D rivers, settlement keeps, army banners, `OrbitControls` (drag/zoom), and click-to-select raycasting.
+- Wired `getMemberWorldView` in `apps/web/src/api.ts` and redesigned `apps/web/src/main.tsx` + `styles.css` with a `3D World` / `2D Strategic` switcher, color-coded mode banners, real Fog-of-War redaction in `Ruler` mode, focused `Character` roleplay view, read-only `Observer` mode, and a 4-tab inspector (`Settlement`, `Characters`, `Diplomacy & War`, `Chronicle`).
+- Verified `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (45/45), and `npm run test:e2e` (1/1 Playwright Chromium) all passing.
+
+## 2026-12-10 — Gameplay polish: 3D nameplates, tile inspection, trade routes, army march/rest & invites
+
+- Added `world:move-army`, `world:rest-army`, and `world:create-trade-route` to `packages/world/src/world-command-processor.ts`, `multiplayer.ts`, and `apps/api/src/server.ts`.
+- Added floating `THREE.Sprite` settlement nameplates and hex tile click inspection (`terrain`, `resource`, `river`) to `apps/web/src/world-3d.tsx`.
+- Added onboarding preset cards, settlement market prices & trade route creation, character council dialogue, army march/rest controls, multiplayer presence count, and invite creation/acceptance in `apps/web/src/main.tsx`.
+- Re-verified `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` (45/45), `npm run test:integration` (14/14), and `npm run test:e2e` (1/1) all passing.
 
 ## 2026-12-10 — Native Tauri 2 desktop build & installers (EPIC 09)
 

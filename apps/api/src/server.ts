@@ -11,8 +11,11 @@ import {
 import { WorldStateConflictError } from "@epoch/persistence";
 import {
   ADVANCE_MONTH_COMMAND,
+  CREATE_TRADE_ROUTE_COMMAND,
   DIPLOMACY_ACTION_COMMAND,
+  MOVE_ARMY_COMMAND,
   RESOLVE_BATTLE_COMMAND,
+  REST_ARMY_COMMAND,
 } from "@epoch/world";
 import { signPlayerToken, verifyPlayerToken } from "./auth.js";
 import {
@@ -83,6 +86,40 @@ const worldCommandBodySchema = z.discriminatedUnion("type", [
     payload: z.object({
       attackerArmyId: z.string().trim().min(1),
       defenderArmyId: z.string().trim().min(1),
+    }),
+  }),
+  z.object({
+    commandId: z.string().trim().min(1).max(128).optional(),
+    expectedRevision: z.number().int().positive().optional(),
+    playerId: z.string().trim().min(1).max(128).optional(),
+    type: z.literal(MOVE_ARMY_COMMAND),
+    payload: z.object({
+      armyId: z.string().trim().min(1),
+      target: z.object({
+        q: z.number().int(),
+        r: z.number().int(),
+      }),
+    }),
+  }),
+  z.object({
+    commandId: z.string().trim().min(1).max(128).optional(),
+    expectedRevision: z.number().int().positive().optional(),
+    playerId: z.string().trim().min(1).max(128).optional(),
+    type: z.literal(REST_ARMY_COMMAND),
+    payload: z.object({
+      armyId: z.string().trim().min(1),
+    }),
+  }),
+  z.object({
+    commandId: z.string().trim().min(1).max(128).optional(),
+    expectedRevision: z.number().int().positive().optional(),
+    playerId: z.string().trim().min(1).max(128).optional(),
+    type: z.literal(CREATE_TRADE_ROUTE_COMMAND),
+    payload: z.object({
+      fromSettlementId: z.string().trim().min(1),
+      toSettlementId: z.string().trim().min(1),
+      resource: z.enum(["food", "wood"]),
+      amount: z.number().int().positive(),
     }),
   }),
 ]);
