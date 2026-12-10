@@ -1,0 +1,28 @@
+# Current State
+
+- Development phase: **EPIC 01 — Persistence and World Identity — IN PROGRESS**
+- Sprint: First implementation sprint
+- Implemented modules: workspace/tooling skeleton; shared simulation contracts; deterministic RNG streams; clock; serializable deterministic scheduler; generic deterministic state-validation pipeline; bounded event bus; command processor; core unit tests.
+- Implemented modules: `@epoch/persistence` with Drizzle schema, transactional SQL migration runner, identity and versioned aggregate-state repository methods, optimistic revision checking, and PostgreSQL integration tests; local PostgreSQL Compose definition.
+- Implemented modules: `@epoch/generation` axial coordinates, seeded 61-tile continent generator, biomes, downhill rivers, terrain-validated tile resources, handcrafted presets (`amber-marches`, `twin-straits`), and `validateWorldMap`.
+- Implemented modules: `@epoch/chronos` settlement resource accounting, food-shortfall events, scarcity-based market pricing, deterministic trade routes, and diplomacy state transitions.
+- Implemented modules: `@epoch/world` serializable initial-world aggregate integrating `@epoch/generation` (`WorldMap` with rivers/biomes/resources), `@epoch/chronos` (settlements, trade routes, diplomacy), `@epoch/director` (named characters), and `@epoch/wartable` (armies & deterministic battle resolution via `InitialWorldCommandProcessor`).
+- Implemented modules: append-only world snapshots keyed by world/revision, retrieval by revision, and explicit duplicate-snapshot error translation.
+- Implemented modules: append-only chronicle events with explicit event schema versions, deterministic `(tick, event ID)` listing, and duplicate-ID error translation.
+- Implemented modules: authoritative idempotent month-advance command adapter at the world boundary.
+- Implemented modules: serializable command-idempotency state for core and world command processor restart reconstruction.
+- Implemented modules: append-only durable command receipts with fresh-context duplicate recognition.
+- Implemented modules: atomic receipt, current-state, snapshot, and chronicle-event persistence for an accepted resolution.
+- Implemented modules: `@epoch/application` persisted month-command service (`PersistedWorldService`) with `expectedRevision` optimistic concurrency, durable receipt idempotency, atomic world creation, and read helpers.
+- Implemented modules: `apps/api` (`@epoch/api`) Fastify/Zod `/api/v1` server factory with world creation, listing, inspection, snapshot lookup, chronicle event listing, one-month advance, `/commands` execution, `/members` join/list, `/view` hidden-information projection, and Socket.IO real-time room sync.
+- Implemented modules: `@epoch/director` named character simulation (traits, needs, deterministic aging, food-shortfall response, yearly milestones) integrated into `@epoch/world`.
+- Implemented modules: `apps/web` First Playable World UI (world creation/selection/restoration, PixiJS v8 2D strategic hex map with rivers, Three.js 3D tactical battle view, settlement/character inspectors, Diplomacy & Armies controls, chronicle panel, Socket.IO live updates).
+- Implemented modules: `@epoch/wartable` military foundation (`createArmy`, `resolveBattle` with seeded `RandomStreams`, terrain defense modifiers, morale/fatigue, and `battle:resolved` events).
+- Implemented modules: `@epoch/world` multiplayer foundation (`authorizeWorldCommand` and `projectWorldForMember` for `observer`, `ruler`, `character`, and `god` modes with hidden-information redaction).
+- Implemented modules: `apps/desktop` Tauri 2 desktop application sharing `apps/web`, with native Windows executable and MSI/NSIS installers built.
+- Implemented modules: `docker-compose.yml`, `docker-compose.prod.yml` (PostgreSQL, Redis, auto-migration, API, Nginx web), and GitHub Actions CI.
+- Missing: none in repository software; only external production host provisioning (`POSTGRES_PASSWORD`, `EPOCH_AUTH_SECRET`) remains for live deployment.
+- Migration state: `0001_worlds.sql` through `0007_world_invitations.sql` successfully applied to the local PostgreSQL container.
+- Last successful build/test/typecheck: 2026-12-10 — `npm test` (45/45), `npm run test:integration` (14/14 against PostgreSQL + Redis), `npm run test:e2e` (1/1 Playwright Chromium), `npm run typecheck`, `npm run build` (`@epoch/api` + `@epoch/web`), `docker build -t epoch-api:local .`, `docker build -f apps/web/Dockerfile -t epoch-web:local .`, `docker compose -f docker-compose.prod.yml config -q`, `npm run lint`, and `npm run format:check` all passed.
+- Dependency baseline: Node 24.15.0, npm 11.14.0; `npm audit --omit=dev` reports 0 vulnerabilities (`ws` overridden to `^8.23.2`); 15 dev-only advisories remain in `vitest`/`drizzle-kit`/`vite`/`typescript-eslint`.
+- Blockers: none. PostgreSQL (`epoch-postgres-1`, localhost:54329) and Redis (`epoch-redis-1`, localhost:63790) containers are healthy.

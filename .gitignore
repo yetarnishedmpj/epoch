@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+coverage/
+*.tsbuildinfo
+*.js.map
+playwright-report/
+test-results/
+apps/desktop/src-tauri/target/
+

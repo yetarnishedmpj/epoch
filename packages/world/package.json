@@ -1,0 +1,17 @@
+{
+  "name": "@epoch/world",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@epoch/chronos": "0.1.0",
+    "@epoch/contracts": "0.1.0",
+    "@epoch/core": "0.1.0",
+    "@epoch/director": "0.1.0",
+    "@epoch/generation": "0.1.0",
+    "@epoch/wartable": "0.1.0"
+  }
+}

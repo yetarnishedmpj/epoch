@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.5-alpine
+        env:
+          POSTGRES_DB: epoch
+          POSTGRES_USER: epoch
+          POSTGRES_PASSWORD: epoch_local_only
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U epoch -d epoch"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 63790:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: Apply migrations and run integration tests
+        env:
+          EPOCH_DATABASE_URL: postgresql://epoch:epoch_local_only@localhost:54329/epoch
+          EPOCH_REDIS_URL: redis://localhost:63790
+        run: |
+          npm run db:migrate
+          npm run test:integration
