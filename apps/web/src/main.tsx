@@ -33,35 +33,46 @@ const PLAYER_ID = "local-player";
 type MapRenderer = "3d" | "2d";
 type InspectorTab = "settlement" | "characters" | "war" | "chronicle";
 
-const MODE_META: Record<
-  PlayerMode,
-  { readonly label: string; readonly summary: string; readonly tone: string }
-> = {
-  god: {
+const MODE_OPTIONS: readonly {
+  readonly id: PlayerMode;
+  readonly short: string;
+  readonly label: string;
+  readonly summary: string;
+  readonly tone: string;
+}[] = [
+  {
+    id: "god",
+    short: "God",
     label: "God Mode",
     summary:
       "Omniscient view with full authority to advance time, establish trade, shape diplomacy, and command armies.",
     tone: "mode-god",
   },
-  ruler: {
+  {
+    id: "ruler",
+    short: "Ruler",
     label: "Ruler — The Cinder Crown",
     summary:
-      "Fog of War active: rival settlement stocks and army counts are redacted. You command The Cinder Crown.",
+      "Fog of War active: rival stocks and armies are redacted. You command The Cinder Crown.",
     tone: "mode-ruler",
   },
-  character: {
-    label: "Character — Kaelen of Emberwatch",
+  {
+    id: "character",
+    short: "Character",
+    label: "Character — Kaelen",
     summary:
       "Personal roleplay perspective: inspect traits, needs, council advice, and goals. World-level orders are locked.",
     tone: "mode-character",
   },
-  observer: {
+  {
+    id: "observer",
+    short: "Observer",
     label: "Observer",
     summary:
       "Read-only historical chronicle and full map inspection. All mutating commands are disabled.",
     tone: "mode-observer",
   },
-};
+];
 
 function civName(world: WorldReadModel, civilizationId: string): string {
   return (
@@ -89,15 +100,15 @@ function settlementMarketPrices(settlement: WorldSettlement): {
 
 function characterCouncilLine(character: WorldCharacter): string {
   if (character.needs.sustenance < 50) {
-    return `${character.name}: "Secure the granaries before winter deepens."`;
+    return `"Secure the granaries before winter deepens."`;
   }
   if (character.needs.security < 50) {
-    return `${character.name}: "Double the watch and ready the garrison."`;
+    return `"Double the watch and ready the garrison."`;
   }
   if (character.traits.prudence >= 7) {
-    return `${character.name}: "Send envoys to parley for a lasting pact."`;
+    return `"Send envoys to parley for a lasting pact."`;
   }
-  return `${character.name}: "Convene the council and review the realm."`;
+  return `"Convene the council and review the realm."`;
 }
 
 function formatEvent(event: ChronicleEvent): string {
@@ -125,7 +136,7 @@ function formatEvent(event: ChronicleEvent): string {
     return `Army ${String(payload.armyId)} rested and recovered morale.`;
   }
   if (event.type === "trade:route-created") {
-    return `Trade route established: ${String(payload.amount)} ${String(payload.resource)}/month.`;
+    return `Trade route opened: ${String(payload.amount)} ${String(payload.resource)}/month.`;
   }
   if (event.type === "trade:completed") {
     return `Caravan delivered ${String(payload.amount)} ${String(payload.resource)}.`;
@@ -155,6 +166,7 @@ function App(): React.JSX.Element {
   const [mapRenderer, setMapRenderer] = useState<MapRenderer>("3d");
   const [activeTab, setActiveTab] = useState<InspectorTab>("settlement");
   const [showTactical, setShowTactical] = useState(false);
+  const [showWorldsModal, setShowWorldsModal] = useState(false);
   const [tradeTargetId, setTradeTargetId] = useState<string>("");
   const [tradeResource, setTradeResource] = useState<"food" | "wood">("food");
   const [inviteCode, setInviteCode] = useState<string | null>(null);
@@ -269,6 +281,7 @@ function App(): React.JSX.Element {
       setSelectedSettlementId(created.settlements[0]?.id ?? null);
       setSelectedCharacterId(created.characters[0]?.id ?? null);
       setTradeTargetId(created.settlements[1]?.id ?? "");
+      setShowWorldsModal(false);
       localStorage.setItem(STORAGE_KEY, created.id);
       await syncModeView(created.id, playerMode);
       setStatusNotice(`Created "${created.name}" (seed ${created.seed}).`);
@@ -296,7 +309,8 @@ function App(): React.JSX.Element {
     setError(null);
     try {
       await syncModeView(activeWorld.id, nextMode);
-      setStatusNotice(`Switched to ${MODE_META[nextMode].label}.`);
+      const meta = MODE_OPTIONS.find((m) => m.id === nextMode)!;
+      setStatusNotice(`Switched to ${meta.label}.`);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to switch player mode",
@@ -396,6 +410,7 @@ function App(): React.JSX.Element {
       const member = await acceptWorldInvitation(joinCode.trim(), PLAYER_ID);
       setJoinCode("");
       setPlayerMode(member.mode);
+      setShowWorldsModal(false);
       await loadWorld(member.worldId, member.mode);
       setStatusNotice(`Joined world via invite as ${member.mode}.`);
     } catch (err) {
@@ -416,257 +431,256 @@ function App(): React.JSX.Element {
       ? (activeWorld?.characters[0] ?? null)
       : (activeWorld?.characters.find((c) => c.id === selectedCharacterId) ??
         null);
-  const modeInfo = MODE_META[playerMode];
+  const modeInfo = MODE_OPTIONS.find((m) => m.id === playerMode)!;
   const selectedPrices = selectedSettlement
     ? settlementMarketPrices(selectedSettlement)
     : null;
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div>
-          <p className="eyebrow">EPOCH / LIVING WORLD SIMULATOR</p>
-          <h1>{activeWorld ? activeWorld.name : "Create or Load a World"}</h1>
-        </div>
-        <div className="controls">
-          <form
-            className="inline-form"
-            onSubmit={(e) => void handleCreateWorld(e)}
-          >
-            <input
-              aria-label="World name"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="World name"
-              disabled={busy}
-            />
-            <input
-              aria-label="World seed"
-              type="number"
-              value={newSeed}
-              onChange={(e) => setNewSeed(e.target.value)}
-              placeholder="Seed"
-              disabled={busy}
-            />
-            <button type="submit" disabled={busy}>
-              New World
-            </button>
-          </form>
-          {worlds.length > 0 ? (
-            <select
-              aria-label="Select saved world"
-              value={activeWorld?.id ?? ""}
-              onChange={(e) => void loadWorld(e.target.value)}
-              disabled={busy}
-            >
-              {worlds.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} (seed {w.seed})
-                </option>
-              ))}
-            </select>
-          ) : null}
+    <div className="app-frame">
+      <header className="hud-bar">
+        <div className="hud-brand">
+          <span className="brand-crest">EPOCH</span>
           {activeWorld ? (
-            <>
-              <select
-                aria-label="Player mode"
-                value={playerMode}
-                onChange={(e) =>
-                  void handleModeChange(e.target.value as PlayerMode)
+            <div className="world-meta">
+              <h1>{activeWorld.name}</h1>
+              <div className="meta-pills">
+                <span>
+                  Date: Year {activeWorld.date.year}, Month{" "}
+                  {activeWorld.date.month}
+                </span>
+                <span>Tick: {activeWorld.tick}</span>
+                <span>Revision: {activeWorld.revision}</span>
+                <span>Seed: {activeWorld.seed}</span>
+              </div>
+            </div>
+          ) : (
+            <h1>The Living World Simulator</h1>
+          )}
+        </div>
+
+        {activeWorld ? (
+          <div
+            className="segmented mode-switcher"
+            role="group"
+            aria-label="Player mode"
+          >
+            {MODE_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={playerMode === option.id}
+                className={
+                  playerMode === option.id ? "seg-btn active" : "seg-btn"
                 }
+                onClick={() => void handleModeChange(option.id)}
                 disabled={busy}
               >
-                <option value="god">God Mode</option>
-                <option value="ruler">Ruler (Cinder Crown)</option>
-                <option value="character">Character</option>
-                <option value="observer">Observer</option>
-              </select>
-              <button
-                className="primary"
-                onClick={() => void handleAdvanceMonth()}
-                disabled={busy || !canAdvance}
-              >
-                Advance 1 Month
+                {option.short}
               </button>
-            </>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="hud-actions">
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => setShowWorldsModal(true)}
+            disabled={busy}
+          >
+            Worlds &amp; Invites
+          </button>
+          {activeWorld ? (
+            <button
+              type="button"
+              className="primary-cta"
+              onClick={() => void handleAdvanceMonth()}
+              disabled={busy || !canAdvance}
+            >
+              Advance 1 Month
+            </button>
           ) : null}
         </div>
       </header>
 
-      {error ? <p className="error-banner">{error}</p> : null}
-      {statusNotice ? <p className="notice-banner">{statusNotice}</p> : null}
+      {error ? (
+        <div className="toast toast-error" role="alert">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)}>
+            ×
+          </button>
+        </div>
+      ) : null}
+
+      {statusNotice ? (
+        <div className="toast toast-info">
+          <span>{statusNotice}</span>
+          <button type="button" onClick={() => setStatusNotice(null)}>
+            ×
+          </button>
+        </div>
+      ) : null}
 
       {activeWorld ? (
-        <>
-          <div className={`mode-banner ${modeInfo.tone}`}>
-            <div className="mode-banner-text">
-              <strong>{modeInfo.label}</strong>
-              <span>{modeInfo.summary}</span>
+        <main className="stage-layout">
+          <section className="viewport-panel">
+            <div className="viewport-overlay-top">
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={
+                    mapRenderer === "3d" ? "seg-btn active" : "seg-btn"
+                  }
+                  onClick={() => setMapRenderer("3d")}
+                >
+                  3D World
+                </button>
+                <button
+                  type="button"
+                  className={
+                    mapRenderer === "2d" ? "seg-btn active" : "seg-btn"
+                  }
+                  onClick={() => setMapRenderer("2d")}
+                >
+                  2D Map
+                </button>
+              </div>
+              <div className={`mode-chip ${modeInfo.tone}`}>
+                <strong>{modeInfo.label}</strong>
+                <span>• Online: {presence.length || 1}</span>
+              </div>
             </div>
-            <div className="presence-bar">
-              <span>Online: {presence.length || 1}</span>
-              <button
-                type="button"
-                className="pill"
-                disabled={busy}
-                onClick={() => void handleCreateInvite()}
-              >
-                Create Invite
-              </button>
-              {inviteCode ? (
-                <code className="invite-code" title="Share this invite code">
-                  {inviteCode}
-                </code>
+
+            {mapRenderer === "3d" ? (
+              <World3DMap
+                tiles={activeWorld.continent.tiles}
+                rivers={activeWorld.continent.rivers ?? []}
+                settlements={activeWorld.settlements}
+                armies={activeWorld.armies ?? []}
+                selectedSettlementId={selectedSettlementId}
+                selectedTileKey={
+                  selectedTile ? `${selectedTile.q},${selectedTile.r}` : null
+                }
+                onSelectTile={(tile) => setSelectedTile(tile)}
+                onSelectSettlement={(id) => {
+                  setSelectedSettlementId(id);
+                  setSelectedTile(null);
+                  const resident = activeWorld.characters.find(
+                    (c) => c.settlementId === id,
+                  );
+                  if (resident) setSelectedCharacterId(resident.id);
+                  setActiveTab("settlement");
+                }}
+              />
+            ) : (
+              <PixiHexMap
+                tiles={activeWorld.continent.tiles}
+                rivers={activeWorld.continent.rivers ?? []}
+                settlements={activeWorld.settlements}
+                selectedSettlementId={selectedSettlementId}
+                onSelectSettlement={(id) => {
+                  setSelectedSettlementId(id);
+                  const resident = activeWorld.characters.find(
+                    (c) => c.settlementId === id,
+                  );
+                  if (resident) setSelectedCharacterId(resident.id);
+                  setActiveTab("settlement");
+                }}
+              />
+            )}
+
+            <div className="viewport-overlay-bottom">
+              <span className="hint-chip">
+                {mapRenderer === "3d"
+                  ? "Drag to orbit • Scroll to zoom • Click any keep or hex"
+                  : "Click any settlement marker to inspect"}
+              </span>
+              {selectedTile ? (
+                <span className="tile-chip">
+                  Hex ({selectedTile.q}, {selectedTile.r}) —{" "}
+                  <strong>{selectedTile.terrain}</strong>
+                  {selectedTile.resource ? ` • ${selectedTile.resource}` : ""}
+                  {selectedTile.river ? " • river" : ""}
+                </span>
               ) : null}
             </div>
-          </div>
+          </section>
 
-          <div className="layout">
-            <section className="panel map-panel">
-              <div className="map-header">
-                <div className="meta-strip">
-                  <span>
-                    Date: Year {activeWorld.date.year}, Month{" "}
-                    {activeWorld.date.month}
-                  </span>
-                  <span>Tick: {activeWorld.tick}</span>
-                  <span>Revision: {activeWorld.revision}</span>
-                  <span>Seed: {activeWorld.seed}</span>
-                </div>
-                <div className="pill-list">
-                  <button
-                    type="button"
-                    className={mapRenderer === "3d" ? "pill active" : "pill"}
-                    onClick={() => setMapRenderer("3d")}
-                  >
-                    3D World
-                  </button>
-                  <button
-                    type="button"
-                    className={mapRenderer === "2d" ? "pill active" : "pill"}
-                    onClick={() => setMapRenderer("2d")}
-                  >
-                    2D Strategic
-                  </button>
-                </div>
-              </div>
+          <aside className="inspector-drawer">
+            <div className={`mode-summary ${modeInfo.tone}`}>
+              {modeInfo.summary}
+            </div>
 
-              {mapRenderer === "3d" ? (
-                <World3DMap
-                  tiles={activeWorld.continent.tiles}
-                  rivers={activeWorld.continent.rivers ?? []}
-                  settlements={activeWorld.settlements}
-                  armies={activeWorld.armies ?? []}
-                  selectedSettlementId={selectedSettlementId}
-                  selectedTileKey={
-                    selectedTile ? `${selectedTile.q},${selectedTile.r}` : null
-                  }
-                  onSelectTile={(tile) => setSelectedTile(tile)}
-                  onSelectSettlement={(id) => {
-                    setSelectedSettlementId(id);
-                    setSelectedTile(null);
-                    const resident = activeWorld.characters.find(
-                      (c) => c.settlementId === id,
-                    );
-                    if (resident) setSelectedCharacterId(resident.id);
-                    setActiveTab("settlement");
-                  }}
-                />
-              ) : (
-                <PixiHexMap
-                  tiles={activeWorld.continent.tiles}
-                  rivers={activeWorld.continent.rivers ?? []}
-                  settlements={activeWorld.settlements}
-                  selectedSettlementId={selectedSettlementId}
-                  onSelectSettlement={(id) => {
-                    setSelectedSettlementId(id);
-                    const resident = activeWorld.characters.find(
-                      (c) => c.settlementId === id,
-                    );
-                    if (resident) setSelectedCharacterId(resident.id);
-                    setActiveTab("settlement");
-                  }}
-                />
-              )}
-              <div className="map-footer">
-                <span className="map-hint">
-                  {mapRenderer === "3d"
-                    ? "Drag to orbit • Scroll to zoom • Click any settlement tower or hex tile"
-                    : "Click any settlement marker to inspect"}
-                </span>
-                {selectedTile ? (
-                  <span className="tile-badge">
-                    Tile ({selectedTile.q}, {selectedTile.r}):{" "}
-                    <strong>{selectedTile.terrain}</strong>
-                    {selectedTile.resource ? ` • ${selectedTile.resource}` : ""}
-                    {selectedTile.river ? " • river" : ""}
-                  </span>
-                ) : null}
-              </div>
-            </section>
+            <div className="tab-strip" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "settlement"}
+                className={
+                  activeTab === "settlement" ? "tab-btn active" : "tab-btn"
+                }
+                onClick={() => setActiveTab("settlement")}
+              >
+                Settlement
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "characters"}
+                className={
+                  activeTab === "characters" ? "tab-btn active" : "tab-btn"
+                }
+                onClick={() => setActiveTab("characters")}
+              >
+                Characters
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "war"}
+                className={activeTab === "war" ? "tab-btn active" : "tab-btn"}
+                onClick={() => setActiveTab("war")}
+              >
+                Diplomacy &amp; War
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "chronicle"}
+                className={
+                  activeTab === "chronicle" ? "tab-btn active" : "tab-btn"
+                }
+                onClick={() => setActiveTab("chronicle")}
+              >
+                Chronicle ({events.length})
+              </button>
+            </div>
 
-            <aside className="sidebar">
-              <div className="tab-bar" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "settlement"}
-                  className={activeTab === "settlement" ? "tab active" : "tab"}
-                  onClick={() => setActiveTab("settlement")}
-                >
-                  Settlement
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "characters"}
-                  className={activeTab === "characters" ? "tab active" : "tab"}
-                  onClick={() => setActiveTab("characters")}
-                >
-                  Characters
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "war"}
-                  className={activeTab === "war" ? "tab active" : "tab"}
-                  onClick={() => setActiveTab("war")}
-                >
-                  Diplomacy &amp; War
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "chronicle"}
-                  className={activeTab === "chronicle" ? "tab active" : "tab"}
-                  onClick={() => setActiveTab("chronicle")}
-                >
-                  Chronicle ({events.length})
-                </button>
-              </div>
-
+            <div className="drawer-body">
               {activeTab === "settlement" ? (
-                <section className="panel">
-                  <div
-                    className="pill-list"
-                    style={{ marginBottom: "0.75rem" }}
-                  >
+                <div className="card-stack">
+                  <div className="chip-row">
                     {activeWorld.settlements.map((s) => (
                       <button
                         key={s.id}
                         type="button"
                         className={
-                          s.id === selectedSettlementId ? "pill active" : "pill"
+                          s.id === selectedSettlementId
+                            ? "chip-btn active"
+                            : "chip-btn"
                         }
                         onClick={() => setSelectedSettlementId(s.id)}
                       >
+                        <span className={`faction-dot ${s.civilizationId}`} />
                         {s.name}
                       </button>
                     ))}
                   </div>
+
                   {selectedSettlement ? (
                     filteredSettlement?.redacted ? (
-                      <div className="redacted-box">
+                      <div className="fog-card">
                         <h3>{selectedSettlement.name}</h3>
                         <p>
                           Realm:{" "}
@@ -675,60 +689,66 @@ function App(): React.JSX.Element {
                             selectedSettlement.civilizationId,
                           )}
                         </p>
-                        <p className="fog-label">
+                        <p className="fog-warning">
                           FOG OF WAR — Enemy population, stockpiles, and
                           production are hidden in Ruler mode.
                         </p>
                       </div>
                     ) : (
                       <>
-                        <dl className="stats">
-                          <div>
-                            <dt>Settlement</dt>
-                            <dd>{selectedSettlement.name}</dd>
-                          </div>
-                          <div>
-                            <dt>Civilization</dt>
-                            <dd>
+                        <div className="stat-grid">
+                          <div className="stat-box">
+                            <span className="stat-label">Realm</span>
+                            <span className="stat-value">
                               {civName(
                                 activeWorld,
                                 selectedSettlement.civilizationId,
                               )}
-                            </dd>
+                            </span>
                           </div>
-                          <div>
-                            <dt>Population</dt>
-                            <dd>{selectedSettlement.population}</dd>
+                          <div className="stat-box">
+                            <span className="stat-label">Population</span>
+                            <span className="stat-value">
+                              {selectedSettlement.population}
+                            </span>
                           </div>
-                          <div>
-                            <dt>Market Prices</dt>
-                            <dd>
+                          <div className="stat-box">
+                            <span className="stat-label">Food Reserve</span>
+                            <span className="stat-value">
+                              {selectedSettlement.stock.food}{" "}
+                              <small>
+                                (+{selectedSettlement.monthlyProduction.food}
+                                /mo)
+                              </small>
+                            </span>
+                          </div>
+                          <div className="stat-box">
+                            <span className="stat-label">Wood Reserve</span>
+                            <span className="stat-value">
+                              {selectedSettlement.stock.wood}{" "}
+                              <small>
+                                (+{selectedSettlement.monthlyProduction.wood}
+                                /mo)
+                              </small>
+                            </span>
+                          </div>
+                          <div className="stat-box span-2">
+                            <span className="stat-label">
+                              Local Market Prices
+                            </span>
+                            <span className="stat-value">
                               Food {selectedPrices?.food}g • Wood{" "}
                               {selectedPrices?.wood}g
-                            </dd>
+                            </span>
                           </div>
-                          <div>
-                            <dt>Food (Stock / Prod)</dt>
-                            <dd>
-                              {selectedSettlement.stock.food} (+
-                              {selectedSettlement.monthlyProduction.food}/mo)
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>Wood (Stock / Prod)</dt>
-                            <dd>
-                              {selectedSettlement.stock.wood} (+
-                              {selectedSettlement.monthlyProduction.wood}/mo)
-                            </dd>
-                          </div>
-                        </dl>
+                        </div>
+
                         {canCommand ? (
-                          <div className="sub-card">
-                            <dt>Establish Trade Route (+2/mo)</dt>
-                            <div
-                              className="pill-list"
-                              style={{ marginTop: "0.4rem" }}
-                            >
+                          <div className="action-card">
+                            <span className="stat-label">
+                              Establish Trade Route (+2/month)
+                            </span>
+                            <div className="form-row">
                               <select
                                 aria-label="Trade destination"
                                 value={tradeTargetId}
@@ -758,6 +778,7 @@ function App(): React.JSX.Element {
                               </select>
                               <button
                                 type="button"
+                                className="ghost-btn"
                                 disabled={busy || !tradeTargetId}
                                 onClick={() =>
                                   void handleCommand(
@@ -779,201 +800,202 @@ function App(): React.JSX.Element {
                         ) : null}
                       </>
                     )
-                  ) : (
-                    <p>Select a settlement on the map.</p>
-                  )}
-                </section>
+                  ) : null}
+                </div>
               ) : null}
 
               {activeTab === "characters" ? (
-                <section className="panel">
+                <div className="card-stack">
                   {playerMode !== "character" ? (
-                    <div
-                      className="pill-list"
-                      style={{ marginBottom: "0.75rem" }}
-                    >
+                    <div className="chip-row">
                       {activeWorld.characters.map((character) => (
                         <button
                           key={character.id}
                           type="button"
                           className={
                             character.id === selectedCharacter?.id
-                              ? "pill active"
-                              : "pill"
+                              ? "chip-btn active"
+                              : "chip-btn"
                           }
                           onClick={() => setSelectedCharacterId(character.id)}
                         >
+                          <span
+                            className={`faction-dot ${character.civilizationId}`}
+                          />
                           {character.name}
                         </button>
                       ))}
                     </div>
                   ) : null}
+
                   {selectedCharacter ? (
                     <>
-                      <dl className="stats">
-                        <div>
-                          <dt>Name</dt>
-                          <dd>{selectedCharacter.name}</dd>
+                      <div className="stat-grid">
+                        <div className="stat-box">
+                          <span className="stat-label">Title &amp; Role</span>
+                          <span className="stat-value">
+                            {selectedCharacter.role}
+                          </span>
                         </div>
-                        <div>
-                          <dt>Role &amp; Realm</dt>
-                          <dd>
-                            {selectedCharacter.role} —{" "}
-                            {civName(
-                              activeWorld,
-                              selectedCharacter.civilizationId,
-                            )}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Age</dt>
-                          <dd>
+                        <div className="stat-box">
+                          <span className="stat-label">Age</span>
+                          <span className="stat-value">
                             {Math.floor(selectedCharacter.ageMonths / 12)}y{" "}
                             {selectedCharacter.ageMonths % 12}m
-                          </dd>
+                          </span>
                         </div>
-                        <div>
-                          <dt>Traits (Amb / Pru / Val)</dt>
-                          <dd>
+                        <div className="stat-box span-2">
+                          <span className="stat-label">
+                            Traits (Ambition / Prudence / Valor)
+                          </span>
+                          <span className="stat-value">
                             {selectedCharacter.traits.ambition} /{" "}
                             {selectedCharacter.traits.prudence} /{" "}
                             {selectedCharacter.traits.valor}
-                          </dd>
-                        </div>
-                      </dl>
-                      <div className="need-bars">
-                        <div>
-                          <span>
-                            Sustenance ({selectedCharacter.needs.sustenance}%)
                           </span>
-                          <progress
-                            max={100}
-                            value={selectedCharacter.needs.sustenance}
-                          />
-                        </div>
-                        <div>
-                          <span>
-                            Security ({selectedCharacter.needs.security}%)
-                          </span>
-                          <progress
-                            max={100}
-                            value={selectedCharacter.needs.security}
-                          />
-                        </div>
-                        <div>
-                          <span>
-                            Prestige ({selectedCharacter.needs.prestige}%)
-                          </span>
-                          <progress
-                            max={100}
-                            value={selectedCharacter.needs.prestige}
-                          />
                         </div>
                       </div>
-                      <p className="goal-box">
-                        <strong>Goal:</strong> {selectedCharacter.goal}
-                      </p>
-                      <p className="goal-box">
-                        <strong>Council Voice:</strong>{" "}
-                        {characterCouncilLine(selectedCharacter)}
-                      </p>
+
+                      <div className="meter-list">
+                        {(
+                          [
+                            ["Sustenance", selectedCharacter.needs.sustenance],
+                            ["Security", selectedCharacter.needs.security],
+                            ["Prestige", selectedCharacter.needs.prestige],
+                          ] as const
+                        ).map(([label, value]) => (
+                          <div key={label} className="meter-item">
+                            <div className="meter-header">
+                              <span>{label}</span>
+                              <span>{value}%</span>
+                            </div>
+                            <div className="meter-track">
+                              <div
+                                className="meter-fill"
+                                style={{ width: `${value}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="quote-card">
+                        <span className="stat-label">Personal Ambition</span>
+                        <p>{selectedCharacter.goal}</p>
+                        <span className="stat-label">Council Voice</span>
+                        <p className="quote-text">
+                          {characterCouncilLine(selectedCharacter)}
+                        </p>
+                      </div>
                     </>
                   ) : null}
-                </section>
+                </div>
               ) : null}
 
               {activeTab === "war" ? (
-                <section className="panel">
-                  <h2>Diplomacy &amp; Armies</h2>
+                <div className="card-stack">
                   {activeWorld.relations?.map((rel) => (
-                    <div key={rel.id} className="stats">
-                      <div>
-                        <dt>
-                          {civName(activeWorld, rel.civA)} ↔{" "}
-                          {civName(activeWorld, rel.civB)}
-                        </dt>
-                        <dd>
-                          {rel.stance} (trust {rel.trust})
-                        </dd>
-                      </div>
-                      {canCommand ? (
-                        <div className="pill-list">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              void handleCommand(
-                                "world:diplomacy-action",
-                                {
-                                  civA: "cinder-crown",
-                                  civB: "river-compact",
-                                  action: "propose_pact",
-                                },
-                                "Proposed trade pact.",
-                              )
-                            }
-                          >
-                            Pact
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              void handleCommand(
-                                "world:diplomacy-action",
-                                {
-                                  civA: "cinder-crown",
-                                  civB: "river-compact",
-                                  action:
-                                    rel.stance === "at_war"
-                                      ? "make_peace"
-                                      : "declare_war",
-                                },
-                                rel.stance === "at_war"
-                                  ? "Signed peace treaty."
-                                  : "Declared war!",
-                              )
-                            }
-                          >
-                            {rel.stance === "at_war"
-                              ? "Make Peace"
-                              : "Declare War"}
-                          </button>
+                    <div key={rel.id} className="action-card">
+                      <div className="relation-row">
+                        <div>
+                          <span className="stat-label">
+                            {civName(activeWorld, rel.civA)} ↔{" "}
+                            {civName(activeWorld, rel.civB)}
+                          </span>
+                          <div className="stat-value">
+                            {rel.stance.replace("_", " ")} (trust {rel.trust})
+                          </div>
                         </div>
-                      ) : (
-                        <p className="fog-label">
-                          Commands locked in {modeInfo.label}
-                        </p>
-                      )}
+                        {canCommand ? (
+                          <div className="chip-row">
+                            <button
+                              type="button"
+                              className="ghost-btn"
+                              disabled={busy}
+                              onClick={() =>
+                                void handleCommand(
+                                  "world:diplomacy-action",
+                                  {
+                                    civA: "cinder-crown",
+                                    civB: "river-compact",
+                                    action: "propose_pact",
+                                  },
+                                  "Proposed trade pact.",
+                                )
+                              }
+                            >
+                              Pact
+                            </button>
+                            <button
+                              type="button"
+                              className="ghost-btn"
+                              disabled={busy}
+                              onClick={() =>
+                                void handleCommand(
+                                  "world:diplomacy-action",
+                                  {
+                                    civA: "cinder-crown",
+                                    civB: "river-compact",
+                                    action:
+                                      rel.stance === "at_war"
+                                        ? "make_peace"
+                                        : "declare_war",
+                                  },
+                                  rel.stance === "at_war"
+                                    ? "Signed peace treaty."
+                                    : "Declared war!",
+                                )
+                              }
+                            >
+                              {rel.stance === "at_war"
+                                ? "Make Peace"
+                                : "Declare War"}
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="fog-warning">
+                            Locked in {modeInfo.short}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   ))}
+
                   {activeWorld.armies && activeWorld.armies.length >= 2 ? (
-                    <div style={{ marginTop: "0.85rem" }}>
-                      <div className="stats">
+                    <div className="action-card">
+                      <div className="stat-grid">
                         {activeWorld.armies.map((army) => {
                           const viewArmy = memberView?.armies.find(
                             (a) => a.id === army.id,
                           );
                           return (
-                            <div key={army.id}>
-                              <dt>{army.name}</dt>
-                              <dd>
+                            <div key={army.id} className="stat-box">
+                              <span className="stat-label">{army.name}</span>
+                              <span className="stat-value">
                                 {viewArmy?.redacted
-                                  ? "Strength redacted (Fog of War)"
-                                  : `${army.units.reduce((s, u) => s + u.count, 0)} units • fatigue ${army.fatigue} • (${army.location.q},${army.location.r})`}
-                              </dd>
+                                  ? "Redacted"
+                                  : `${army.units.reduce((s, u) => s + u.count, 0)} units`}
+                              </span>
+                              {!viewArmy?.redacted ? (
+                                <small>
+                                  Fatigue {army.fatigue}% • ({army.location.q},
+                                  {army.location.r})
+                                </small>
+                              ) : null}
                             </div>
                           );
                         })}
                       </div>
+
                       <div
-                        className="pill-list"
-                        style={{ marginTop: "0.7rem" }}
+                        className="chip-row"
+                        style={{ marginTop: "0.75rem" }}
                       >
                         {canCommand ? (
                           <>
                             <button
                               type="button"
+                              className="ghost-btn"
                               disabled={busy || !selectedSettlement}
                               onClick={() =>
                                 void handleCommand(
@@ -991,6 +1013,7 @@ function App(): React.JSX.Element {
                             </button>
                             <button
                               type="button"
+                              className="ghost-btn"
                               disabled={busy}
                               onClick={() =>
                                 void handleCommand(
@@ -1004,6 +1027,7 @@ function App(): React.JSX.Element {
                             </button>
                             <button
                               type="button"
+                              className="primary-cta"
                               disabled={busy}
                               onClick={() =>
                                 void handleCommand(
@@ -1022,6 +1046,7 @@ function App(): React.JSX.Element {
                         ) : null}
                         <button
                           type="button"
+                          className="ghost-btn"
                           onClick={() => setShowTactical((prev) => !prev)}
                         >
                           {showTactical
@@ -1029,34 +1054,183 @@ function App(): React.JSX.Element {
                             : "Show 3D Tactical View"}
                         </button>
                       </div>
+
                       {showTactical ? (
                         <TacticalView armies={activeWorld.armies} />
                       ) : null}
                     </div>
                   ) : null}
-                </section>
+                </div>
               ) : null}
 
               {activeTab === "chronicle" ? (
-                <section className="panel chronicle">
+                <div className="chronicle-panel">
                   <h2>Chronicle ({events.length})</h2>
                   {events.length === 0 ? (
-                    <p>Advance the world by one month to record history.</p>
+                    <p className="muted-copy">
+                      Advance the world by one month to record history.
+                    </p>
                   ) : (
-                    <ul>
+                    <ul className="chronicle-feed">
                       {[...events].reverse().map((ev) => (
                         <li key={ev.id}>
-                          <strong>T{ev.tick}:</strong> {formatEvent(ev)}
+                          <span className="tick-tag">T{ev.tick}</span>
+                          <span>{formatEvent(ev)}</span>
                         </li>
                       ))}
                     </ul>
                   )}
-                </section>
+                </div>
+              ) : null}
+            </div>
+          </aside>
+        </main>
+      ) : (
+        <main className="onboarding-stage">
+          <section className="onboarding-card">
+            <p className="eyebrow">HISTORICAL FANTASY SIMULATOR</p>
+            <h2>Enter a Living World</h2>
+            <p className="muted-copy">
+              Deterministic civilizations (<strong>Chronos</strong>), armies and
+              3D battles (<strong>WarTable</strong>), and named characters (
+              <strong>The Director</strong>) backed by PostgreSQL.
+            </p>
+            <form
+              className="modal-form"
+              onSubmit={(e) => void handleCreateWorld(e)}
+            >
+              <input
+                aria-label="World name"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="World name"
+                disabled={busy}
+              />
+              <input
+                aria-label="World seed"
+                type="number"
+                value={newSeed}
+                onChange={(e) => setNewSeed(e.target.value)}
+                placeholder="Seed"
+                disabled={busy}
+              />
+              <button type="submit" className="primary-cta" disabled={busy}>
+                New World
+              </button>
+            </form>
+            <div className="preset-row">
+              <button
+                type="button"
+                className="ghost-btn"
+                disabled={busy}
+                onClick={() => void launchWorld("The Amber Marches", 42042)}
+              >
+                Preset: The Amber Marches (42042)
+              </button>
+              <button
+                type="button"
+                className="ghost-btn"
+                disabled={busy}
+                onClick={() => void launchWorld("Twin Straits", 77077)}
+              >
+                Preset: Twin Straits (77077)
+              </button>
+            </div>
+          </section>
+        </main>
+      )}
+
+      {showWorldsModal ? (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Worlds and Multiplayer"
+        >
+          <div className="modal-card">
+            <div className="modal-header">
+              <h2>Worlds &amp; Multiplayer</h2>
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => setShowWorldsModal(false)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="card-stack">
+              <form
+                className="modal-form"
+                onSubmit={(e) => void handleCreateWorld(e)}
+              >
+                <input
+                  aria-label="World name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="World name"
+                  disabled={busy}
+                />
+                <input
+                  aria-label="World seed"
+                  type="number"
+                  value={newSeed}
+                  onChange={(e) => setNewSeed(e.target.value)}
+                  placeholder="Seed"
+                  disabled={busy}
+                />
+                <button type="submit" className="primary-cta" disabled={busy}>
+                  New World
+                </button>
+              </form>
+
+              {worlds.length > 0 ? (
+                <div className="action-card">
+                  <span className="stat-label">Saved Worlds</span>
+                  <div className="chip-row" style={{ marginTop: "0.5rem" }}>
+                    {worlds.map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        className={
+                          w.id === activeWorld?.id
+                            ? "chip-btn active"
+                            : "chip-btn"
+                        }
+                        onClick={() => {
+                          setShowWorldsModal(false);
+                          void loadWorld(w.id);
+                        }}
+                      >
+                        {w.name} ({w.seed})
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ) : null}
 
-              <section className="panel join-panel">
-                <dt>Join Multiplayer World by Invite Code</dt>
-                <div className="pill-list" style={{ marginTop: "0.4rem" }}>
+              {activeWorld ? (
+                <div className="action-card">
+                  <span className="stat-label">Invite Another Player</span>
+                  <div className="chip-row" style={{ marginTop: "0.5rem" }}>
+                    <button
+                      type="button"
+                      className="ghost-btn"
+                      disabled={busy}
+                      onClick={() => void handleCreateInvite()}
+                    >
+                      Generate Ruler Invite
+                    </button>
+                    {inviteCode ? (
+                      <code className="invite-code">{inviteCode}</code>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="action-card">
+                <span className="stat-label">Join by Invite Code</span>
+                <div className="form-row" style={{ marginTop: "0.5rem" }}>
                   <input
                     aria-label="Invite code"
                     placeholder="Paste invite code"
@@ -1066,44 +1240,18 @@ function App(): React.JSX.Element {
                   />
                   <button
                     type="button"
+                    className="ghost-btn"
                     disabled={busy || !joinCode.trim()}
                     onClick={() => void handleAcceptInvite()}
                   >
-                    Join
+                    Join World
                   </button>
                 </div>
-              </section>
-            </aside>
+              </div>
+            </div>
           </div>
-        </>
-      ) : (
-        <section className="panel onboarding">
-          <h2>Welcome to EPOCH</h2>
-          <p>
-            Launch a deterministic living world powered by{" "}
-            <strong>Chronos</strong> (civilizations &amp; trade),{" "}
-            <strong>WarTable</strong> (armies &amp; 3D battles), and{" "}
-            <strong>The Director</strong> (named characters).
-          </p>
-          <div className="preset-grid">
-            <button
-              type="button"
-              className="primary"
-              disabled={busy}
-              onClick={() => void launchWorld("The Amber Marches", 42042)}
-            >
-              Launch Preset: The Amber Marches (42042)
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void launchWorld("Twin Straits", 77077)}
-            >
-              Launch Preset: Twin Straits (77077)
-            </button>
-          </div>
-        </section>
-      )}
+        </div>
+      ) : null}
     </div>
   );
 }

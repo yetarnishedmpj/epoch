@@ -145,17 +145,11 @@ export class InitialWorldCommandProcessor {
       if (candidate.type === MOVE_ARMY_COMMAND) {
         if (!isRecord(candidate.payload)) return "invalid move-army payload";
         const payload = candidate.payload;
-        if (
-          typeof payload.armyId !== "string" ||
-          !isRecord(payload.target)
-        ) {
+        if (typeof payload.armyId !== "string" || !isRecord(payload.target)) {
           return "invalid move-army payload";
         }
         const target = payload.target;
-        if (
-          typeof target.q !== "number" ||
-          typeof target.r !== "number"
-        ) {
+        if (typeof target.q !== "number" || typeof target.r !== "number") {
           return "invalid move-army payload";
         }
         const army = this.world.armies.find((a) => a.id === payload.armyId);

@@ -21,11 +21,11 @@ interface World3DMapProps {
 }
 
 const TERRAIN_COLOR: Record<Terrain, number> = {
-  ocean: 0x163f59,
-  plains: 0x6f8f4e,
-  forest: 0x2f5e38,
-  hills: 0x857852,
-  mountains: 0x767d85,
+  ocean: 0x133c55,
+  plains: 0x6f9150,
+  forest: 0x2d5e37,
+  hills: 0x877a54,
+  mountains: 0x767f87,
 };
 
 const CIV_COLOR: Record<string, number> = {
@@ -44,10 +44,10 @@ function axialToWorld(q: number, r: number): { x: number; z: number } {
 }
 
 function tileHeight(tile: HexTile): number {
-  if (tile.terrain === "ocean") return 0.18;
-  if (tile.terrain === "mountains") return 1.15 + tile.elevation * 0.6;
-  if (tile.terrain === "hills") return 0.65 + tile.elevation * 0.35;
-  return 0.34 + tile.elevation * 0.25;
+  if (tile.terrain === "ocean") return 0.16;
+  if (tile.terrain === "mountains") return 1.18 + tile.elevation * 0.62;
+  if (tile.terrain === "hills") return 0.66 + tile.elevation * 0.35;
+  return 0.36 + tile.elevation * 0.25;
 }
 
 function createNameplateSprite(
@@ -59,22 +59,22 @@ function createNameplateSprite(
   material: THREE.SpriteMaterial;
 } {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 64;
+  canvas.width = 320;
+  canvas.height = 72;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "rgba(11, 21, 20, 0.86)";
+  ctx.fillStyle = "rgba(10, 18, 17, 0.88)";
   ctx.strokeStyle = accentColor;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(8, 10, 240, 44, 10);
+  ctx.roundRect(10, 12, 300, 48, 14);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#fff6df";
+  ctx.fillStyle = "#faf2dc";
   ctx.font = "600 24px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, 128, 33);
+  ctx.fillText(label, 160, 36);
 
   const texture = new THREE.CanvasTexture(canvas);
   const material = new THREE.SpriteMaterial({
@@ -83,7 +83,7 @@ function createNameplateSprite(
     depthTest: false,
   });
   const sprite = new THREE.Sprite(material);
-  sprite.scale.set(2.3, 0.58, 1);
+  sprite.scale.set(2.55, 0.58, 1);
   return { sprite, texture, material };
 }
 
@@ -107,40 +107,57 @@ export function World3DMap({
     const host = hostRef.current;
     if (!host) return;
 
-    const width = Math.max(host.clientWidth, 640);
-    const height = 490;
+    const width = Math.max(host.clientWidth, 680);
+    const height = Math.max(host.clientHeight, 540);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b1514);
-    scene.fog = new THREE.FogExp2(0x0b1514, 0.02);
+    scene.background = new THREE.Color(0x09161f);
+    scene.fog = new THREE.FogExp2(0x09161f, 0.016);
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 120);
-    camera.position.set(0, 12.2, 13.2);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 140);
+    camera.position.set(0, 12.6, 13.8);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.width = "100%";
-    renderer.domElement.style.height = "auto";
+    renderer.domElement.style.height = "100%";
     renderer.domElement.style.display = "block";
     host.replaceChildren(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.maxPolarAngle = Math.PI / 2.2;
-    controls.minDistance = 6;
-    controls.maxDistance = 26;
+    controls.dampingFactor = 0.07;
+    controls.maxPolarAngle = Math.PI / 2.25;
+    controls.minDistance = 6.5;
+    controls.maxDistance = 28;
 
-    const ambient = new THREE.AmbientLight(0xdce8e4, 0.8);
-    scene.add(ambient);
-    const sun = new THREE.DirectionalLight(0xffe9c2, 1.45);
-    sun.position.set(10, 18, 8);
+    const hemi = new THREE.HemisphereLight(0xd8eef5, 0x16241f, 0.85);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xffe6ba, 1.55);
+    sun.position.set(12, 20, 9);
     sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
     scene.add(sun);
 
     const disposables: Array<{ dispose: () => void }> = [];
     const clickableMeshes: THREE.Object3D[] = [];
+
+    const seaGeo = new THREE.CircleGeometry(48, 48);
+    const seaMat = new THREE.MeshStandardMaterial({
+      color: 0x0c283a,
+      roughness: 0.22,
+      metalness: 0.25,
+    });
+    disposables.push(seaGeo, seaMat);
+    const sea = new THREE.Mesh(seaGeo, seaMat);
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.y = 0.05;
+    sea.receiveShadow = true;
+    scene.add(sea);
+
     const hexGeo = new THREE.CylinderGeometry(
       HEX_RADIUS * 0.96,
       HEX_RADIUS * 0.96,
@@ -157,9 +174,9 @@ export function World3DMap({
       const isTileSelected = `${tile.q},${tile.r}` === selectedTileKey;
       const mat = new THREE.MeshStandardMaterial({
         color: TERRAIN_COLOR[tile.terrain],
-        roughness: tile.terrain === "ocean" ? 0.25 : 0.85,
-        metalness: tile.terrain === "ocean" ? 0.15 : 0.05,
-        emissive: isTileSelected ? 0x3b3112 : 0x000000,
+        roughness: tile.terrain === "ocean" ? 0.22 : 0.84,
+        metalness: tile.terrain === "ocean" ? 0.18 : 0.04,
+        emissive: isTileSelected ? 0x453714 : 0x000000,
       });
       disposables.push(mat);
 
@@ -173,26 +190,34 @@ export function World3DMap({
       scene.add(mesh);
 
       if (tile.terrain === "forest") {
-        const treeGeo = new THREE.ConeGeometry(0.2, 0.55, 5);
-        const treeMat = new THREE.MeshStandardMaterial({ color: 0x1d4224 });
+        const treeGeo = new THREE.ConeGeometry(0.18, 0.54, 6);
+        const treeMat = new THREE.MeshStandardMaterial({
+          color: 0x1b4523,
+          roughness: 0.8,
+        });
         disposables.push(treeGeo, treeMat);
         for (const [ox, oz] of [
-          [-0.25, -0.15],
-          [0.22, 0.18],
-          [0.05, -0.28],
+          [-0.26, -0.15],
+          [0.24, 0.18],
+          [0.04, -0.28],
         ]) {
           const tree = new THREE.Mesh(treeGeo, treeMat);
           tree.position.set(x + ox!, h + 0.27, z + oz!);
+          tree.castShadow = true;
           scene.add(tree);
         }
       }
 
       if (tile.terrain === "mountains") {
-        const capGeo = new THREE.ConeGeometry(0.42, 0.55, 6);
-        const capMat = new THREE.MeshStandardMaterial({ color: 0xdbe3e8 });
+        const capGeo = new THREE.ConeGeometry(0.42, 0.58, 6);
+        const capMat = new THREE.MeshStandardMaterial({
+          color: 0xe3ebf0,
+          roughness: 0.65,
+        });
         disposables.push(capGeo, capMat);
         const cap = new THREE.Mesh(capGeo, capMat);
-        cap.position.set(x, h + 0.26, z);
+        cap.position.set(x, h + 0.28, z);
+        cap.castShadow = true;
         scene.add(cap);
       }
     }
@@ -206,10 +231,11 @@ export function World3DMap({
         return new THREE.Vector3(x, y, z);
       });
       const curve = new THREE.CatmullRomCurve3(pts);
-      const tubeGeo = new THREE.TubeGeometry(curve, 24, 0.09, 6, false);
+      const tubeGeo = new THREE.TubeGeometry(curve, 28, 0.09, 8, false);
       const tubeMat = new THREE.MeshStandardMaterial({
-        color: 0x43a6d6,
-        roughness: 0.2,
+        color: 0x4bb4e6,
+        roughness: 0.18,
+        metalness: 0.1,
       });
       disposables.push(tubeGeo, tubeMat);
       scene.add(new THREE.Mesh(tubeGeo, tubeMat));
@@ -227,31 +253,52 @@ export function World3DMap({
       const color = CIV_COLOR[settlement.civilizationId] ?? 0xd8b569;
       const isSelected = settlement.id === selectedSettlementId;
 
-      const keepGeo = new THREE.BoxGeometry(0.55, 0.65, 0.55);
-      const keepMat = new THREE.MeshStandardMaterial({
-        color,
-        roughness: 0.45,
-        emissive: isSelected ? 0x554411 : 0x000000,
+      const baseGeo = new THREE.BoxGeometry(0.66, 0.36, 0.66);
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0xbfb49b,
+        roughness: 0.7,
       });
-      disposables.push(keepGeo, keepMat);
-      const keep = new THREE.Mesh(keepGeo, keepMat);
-      keep.position.set(x, baseY + 0.32, z);
-      keep.castShadow = true;
-      keep.userData = { settlementId: settlement.id };
-      clickableMeshes.push(keep);
-      scene.add(keep);
+      const towerGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.5, 6);
+      const roofGeo = new THREE.ConeGeometry(0.26, 0.32, 6);
+      const factionMat = new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.4,
+        emissive: isSelected ? 0x443311 : 0x000000,
+      });
+      disposables.push(baseGeo, baseMat, towerGeo, roofGeo, factionMat);
+
+      const base = new THREE.Mesh(baseGeo, baseMat);
+      base.position.set(x, baseY + 0.18, z);
+      base.castShadow = true;
+      base.userData = { settlementId: settlement.id };
+      clickableMeshes.push(base);
+      scene.add(base);
+
+      const tower = new THREE.Mesh(towerGeo, baseMat);
+      tower.position.set(x, baseY + 0.5, z);
+      tower.castShadow = true;
+      tower.userData = { settlementId: settlement.id };
+      clickableMeshes.push(tower);
+      scene.add(tower);
+
+      const roof = new THREE.Mesh(roofGeo, factionMat);
+      roof.position.set(x, baseY + 0.88, z);
+      roof.castShadow = true;
+      roof.userData = { settlementId: settlement.id };
+      clickableMeshes.push(roof);
+      scene.add(roof);
 
       const accentHex =
         settlement.civilizationId === "cinder-crown" ? "#e07a3f" : "#4cc3d9";
       const nameplate = createNameplateSprite(settlement.name, accentHex);
-      nameplate.sprite.position.set(x, baseY + 1.25, z);
+      nameplate.sprite.position.set(x, baseY + 1.48, z);
       disposables.push(nameplate.texture, nameplate.material);
       scene.add(nameplate.sprite);
 
       if (isSelected) {
-        const ringGeo = new THREE.RingGeometry(0.55, 0.72, 24);
+        const ringGeo = new THREE.RingGeometry(0.58, 0.74, 32);
         const ringMat = new THREE.MeshBasicMaterial({
-          color: 0xf5d782,
+          color: 0xf7db88,
           side: THREE.DoubleSide,
         });
         disposables.push(ringGeo, ringMat);
@@ -266,18 +313,27 @@ export function World3DMap({
       const { x, z } = axialToWorld(army.location.q, army.location.r);
       const tile = tileByCoord.get(`${army.location.q},${army.location.r}`);
       const baseY = tile ? tileHeight(tile) : 0.4;
-      const bannerGeo = new THREE.ConeGeometry(0.18, 0.45, 4);
+      const bannerGeo = new THREE.ConeGeometry(0.18, 0.46, 4);
       const bannerMat = new THREE.MeshStandardMaterial({
         color: CIV_COLOR[army.civilizationId] ?? 0xd8b569,
       });
       disposables.push(bannerGeo, bannerMat);
       const banner = new THREE.Mesh(bannerGeo, bannerMat);
-      banner.position.set(x + 0.42, baseY + 0.25, z - 0.35);
+      banner.position.set(x + 0.46, baseY + 0.25, z - 0.38);
+      banner.castShadow = true;
       scene.add(banner);
     }
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const handlePointerMove = (event: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      renderer.domElement.style.cursor = hits.length > 0 ? "pointer" : "grab";
+    };
     const handlePointerDown = (event: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -296,6 +352,7 @@ export function World3DMap({
         onSelectTileRef.current(tile);
       }
     };
+    renderer.domElement.addEventListener("pointermove", handlePointerMove);
     renderer.domElement.addEventListener("pointerdown", handlePointerDown);
 
     let frameId = 0;
@@ -308,6 +365,7 @@ export function World3DMap({
 
     return () => {
       window.cancelAnimationFrame(frameId);
+      renderer.domElement.removeEventListener("pointermove", handlePointerMove);
       renderer.domElement.removeEventListener("pointerdown", handlePointerDown);
       controls.dispose();
       for (const item of disposables) item.dispose();

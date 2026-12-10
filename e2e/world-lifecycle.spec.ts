@@ -6,6 +6,9 @@ test("creates a fixed-seed world, renders 3D world map, advances a month, switch
   const worldName = `E2E Realm ${Date.now()}`;
   await page.goto("/");
 
+  const worldsBtn = page.getByRole("button", { name: "Worlds & Invites" });
+  await expect(worldsBtn).toBeEnabled();
+  await worldsBtn.click();
   await page.getByLabel("World name").fill(worldName);
   await page.getByLabel("World seed").fill("42042");
   await page.getByRole("button", { name: "New World" }).click();
@@ -33,7 +36,7 @@ test("creates a fixed-seed world, renders 3D world map, advances a month, switch
     page.getByRole("heading", { name: "Chronicle (4)" }),
   ).toBeVisible();
 
-  await page.getByLabel("Player mode").selectOption("ruler");
+  await page.getByRole("button", { name: "Ruler", exact: true }).click();
   await page.getByRole("tab", { name: "Settlement" }).click();
   await page.getByRole("button", { name: "Reedhaven" }).click();
   await expect(page.getByText(/FOG OF WAR — Enemy population/i)).toBeVisible();
