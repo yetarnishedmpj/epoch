@@ -1,13 +1,22 @@
 import { useEffect, useRef } from "react";
 import { Application, Container, Graphics, Text } from "pixi.js";
-import type { HexTile, RiverPath, Terrain, WorldSettlement } from "./api.js";
+import type {
+  HexTile,
+  RiverPath,
+  Terrain,
+  WorldArmy,
+  WorldSettlement,
+} from "./api.js";
 
 interface PixiHexMapProps {
   readonly tiles: readonly HexTile[];
   readonly rivers?: readonly RiverPath[];
   readonly settlements: readonly WorldSettlement[];
+  readonly armies?: readonly WorldArmy[];
   readonly selectedSettlementId: string | null;
+  readonly selectedTileKey?: string | null;
   readonly onSelectSettlement: (settlementId: string) => void;
+  readonly onSelectTile?: (tile: HexTile) => void;
 }
 
 const TERRAIN_COLOR: Record<Terrain, number> = {
@@ -48,12 +57,17 @@ export function PixiHexMap({
   tiles,
   rivers = [],
   settlements,
+  armies = [],
   selectedSettlementId,
+  selectedTileKey = null,
   onSelectSettlement,
+  onSelectTile,
 }: PixiHexMapProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const onSelectRef = useRef(onSelectSettlement);
   onSelectRef.current = onSelectSettlement;
+  const onSelectTileRef = useRef(onSelectTile);
+  onSelectTileRef.current = onSelectTile;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -65,8 +79,10 @@ export function PixiHexMap({
       await app.init({
         width: WIDTH,
         height: HEIGHT,
-        background: 0x101b19,
+        background: 0x09161f,
         antialias: true,
+        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        autoDensity: true,
       });
       if (disposed) {
         app.destroy(true);
@@ -88,7 +104,9 @@ export function PixiHexMap({
         const { x, y } = axialToPixel(tile.q, tile.r);
         const settlement = settlementByCoord.get(`${tile.q},${tile.r}`);
         const isSelected =
-          settlement !== undefined && settlement.id === selectedSettlementId;
+          (settlement !== undefined &&
+            settlement.id === selectedSettlementId) ||
+          `${tile.q},${tile.r}` === selectedTileKey;
         const hex = new Graphics();
         hex
           .poly(hexVertices(x, y, HEX_SIZE - 1.5))
@@ -97,10 +115,12 @@ export function PixiHexMap({
             width: isSelected ? 2.8 : 1.2,
             color: isSelected ? 0xf5d782 : 0x0e1917,
           });
+        hex.eventMode = "static";
+        hex.cursor = "pointer";
         if (settlement) {
-          hex.eventMode = "static";
-          hex.cursor = "pointer";
           hex.on("pointerdown", () => onSelectRef.current(settlement.id));
+        } else {
+          hex.on("pointerdown", () => onSelectTileRef.current?.(tile));
         }
         layer.addChild(hex);
       }
@@ -146,13 +166,30 @@ export function PixiHexMap({
         label.position.set(x, y + 11);
         layer.addChild(label);
       }
+
+      for (const army of armies) {
+        const { x, y } = axialToPixel(army.location.q, army.location.r);
+        const pennant = new Graphics();
+        pennant
+          .poly([x + 12, y - 14, x + 22, y - 9, x + 12, y - 4])
+          .fill(CIV_COLOR[army.civilizationId] ?? 0xd8b569)
+          .stroke({ width: 1.5, color: 0x0e1917 });
+        layer.addChild(pennant);
+      }
     })();
 
     return () => {
       disposed = true;
       app.destroy(true);
     };
-  }, [tiles, rivers, settlements, selectedSettlementId]);
+  }, [
+    tiles,
+    rivers,
+    settlements,
+    armies,
+    selectedSettlementId,
+    selectedTileKey,
+  ]);
 
   return (
     <div

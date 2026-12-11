@@ -172,8 +172,39 @@ function App(): React.JSX.Element {
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState("");
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [resetCameraSignal, setResetCameraSignal] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!statusNotice) return;
+    const timer = window.setTimeout(() => setStatusNotice(null), 4500);
+    return () => window.clearTimeout(timer);
+  }, [statusNotice]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+      if (event.key === "Escape" && showWorldsModal) {
+        setShowWorldsModal(false);
+        return;
+      }
+      if (event.key === "1") setActiveTab("settlement");
+      if (event.key === "2") setActiveTab("characters");
+      if (event.key === "3") setActiveTab("war");
+      if (event.key === "4") setActiveTab("chronicle");
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showWorldsModal]);
 
   const syncModeView = useCallback(
     async (worldId: string, mode: PlayerMode) => {
@@ -498,7 +529,7 @@ function App(): React.JSX.Element {
               onClick={() => void handleAdvanceMonth()}
               disabled={busy || !canAdvance}
             >
-              Advance 1 Month
+              {busy ? "Advancing…" : "Advance 1 Month"}
             </button>
           ) : null}
         </div>
@@ -562,6 +593,7 @@ function App(): React.JSX.Element {
                 selectedTileKey={
                   selectedTile ? `${selectedTile.q},${selectedTile.r}` : null
                 }
+                resetCameraSignal={resetCameraSignal}
                 onSelectTile={(tile) => setSelectedTile(tile)}
                 onSelectSettlement={(id) => {
                   setSelectedSettlementId(id);
@@ -578,9 +610,15 @@ function App(): React.JSX.Element {
                 tiles={activeWorld.continent.tiles}
                 rivers={activeWorld.continent.rivers ?? []}
                 settlements={activeWorld.settlements}
+                armies={activeWorld.armies ?? []}
                 selectedSettlementId={selectedSettlementId}
+                selectedTileKey={
+                  selectedTile ? `${selectedTile.q},${selectedTile.r}` : null
+                }
+                onSelectTile={(tile) => setSelectedTile(tile)}
                 onSelectSettlement={(id) => {
                   setSelectedSettlementId(id);
+                  setSelectedTile(null);
                   const resident = activeWorld.characters.find(
                     (c) => c.settlementId === id,
                   );
@@ -591,11 +629,22 @@ function App(): React.JSX.Element {
             )}
 
             <div className="viewport-overlay-bottom">
-              <span className="hint-chip">
-                {mapRenderer === "3d"
-                  ? "Drag to orbit • Scroll to zoom • Click any keep or hex"
-                  : "Click any settlement marker to inspect"}
-              </span>
+              <div className="chip-row">
+                <span className="hint-chip">
+                  {mapRenderer === "3d"
+                    ? "Drag to orbit • Scroll to zoom • Click any keep or hex"
+                    : "Click any settlement or hex to inspect"}
+                </span>
+                {mapRenderer === "3d" ? (
+                  <button
+                    type="button"
+                    className="hint-btn"
+                    onClick={() => setResetCameraSignal((n) => n + 1)}
+                  >
+                    Reset View
+                  </button>
+                ) : null}
+              </div>
               {selectedTile ? (
                 <span className="tile-chip">
                   Hex ({selectedTile.q}, {selectedTile.r}) —{" "}

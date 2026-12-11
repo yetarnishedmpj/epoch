@@ -510,3 +510,60 @@ select {
   border-radius: 6px;
   font-size: 0.76rem;
 }
+
+.hint-btn {
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #f3cf7a;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(216, 181, 105, 0.45);
+  background: rgba(16, 30, 29, 0.85);
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+.hint-btn:hover {
+  background: rgba(34, 58, 52, 0.95);
+  border-color: #f3cf7a;
+}
+.tactical-card {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(216, 181, 105, 0.25);
+  background: #0b1615;
+}
+.tactical-stage {
+  width: 100%;
+  min-height: 240px;
+}
+.tactical-legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.74rem;
+  color: #b7c9c2;
+  background: rgba(8, 18, 20, 0.85);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #f3cf7a;
+  outline-offset: 2px;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(8, 18, 20, 0.6);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(216, 181, 105, 0.35);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(216, 181, 105, 0.55);
+}
