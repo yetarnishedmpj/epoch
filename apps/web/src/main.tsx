@@ -111,6 +111,14 @@ function characterCouncilLine(character: WorldCharacter): string {
   return `"Convene the council and review the realm."`;
 }
 
+function seasonLabel(month: number): string {
+  const m = ((month - 1) % 12) + 1;
+  if (m <= 3) return "Spring";
+  if (m <= 6) return "Summer";
+  if (m <= 9) return "Autumn";
+  return "Winter";
+}
+
 function formatEvent(event: ChronicleEvent): string {
   const payload = event.payload;
   if (event.type === "settlement:produced") {
@@ -118,6 +126,9 @@ function formatEvent(event: ChronicleEvent): string {
   }
   if (event.type === "settlement:food-shortfall") {
     return `${String(payload.settlementName ?? payload.settlementId)} suffered a food shortfall of ${String(payload.deficit)}.`;
+  }
+  if (event.type === "settlement:population-grown") {
+    return `${String(payload.settlementId)} grew by +${String(payload.amount ?? 1)} population.`;
   }
   if (event.type === "character:milestone") {
     return `${String(payload.name)} reached ${String(payload.ageYears)} years of age.`;
@@ -478,7 +489,8 @@ function App(): React.JSX.Element {
               <div className="meta-pills">
                 <span>
                   Date: Year {activeWorld.date.year}, Month{" "}
-                  {activeWorld.date.month}
+                  {activeWorld.date.month} (
+                  {seasonLabel(activeWorld.date.month)})
                 </span>
                 <span>Tick: {activeWorld.tick}</span>
                 <span>Revision: {activeWorld.revision}</span>
@@ -589,6 +601,8 @@ function App(): React.JSX.Element {
                 rivers={activeWorld.continent.rivers ?? []}
                 settlements={activeWorld.settlements}
                 armies={activeWorld.armies ?? []}
+                tradeRoutes={activeWorld.tradeRoutes ?? []}
+                month={activeWorld.date.month}
                 selectedSettlementId={selectedSettlementId}
                 selectedTileKey={
                   selectedTile ? `${selectedTile.q},${selectedTile.r}` : null
@@ -1134,7 +1148,7 @@ function App(): React.JSX.Element {
             </div>
           </aside>
         </main>
-      ) : (
+      ) : !showWorldsModal ? (
         <main className="onboarding-stage">
           <section className="onboarding-card">
             <p className="eyebrow">HISTORICAL FANTASY SIMULATOR</p>
@@ -1187,7 +1201,7 @@ function App(): React.JSX.Element {
             </div>
           </section>
         </main>
-      )}
+      ) : null}
 
       {showWorldsModal ? (
         <div

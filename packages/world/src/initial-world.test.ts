@@ -288,4 +288,25 @@ describe("initial world assembly", () => {
     expect(peaceBranch.finalState.relations[0]?.stance).toBe("trade_pact");
     expect(month1.relations[0]?.stance).toBe("neutral");
   });
+
+  it("drives seasonal production, population growth, and autonomous AI decisions over multiple months", () => {
+    let world = createInitialWorld(options);
+    const seenEventTypes = new Set<string>();
+    for (let m = 0; m < 6; m += 1) {
+      const update = advanceInitialWorldMonth(world);
+      world = update.world;
+      for (const event of update.events) seenEventTypes.add(event.type);
+    }
+    expect(world.tick).toBe(6);
+    expect(world.date).toEqual({ year: 1, month: 7 });
+    expect(seenEventTypes.has("diplomacy:stance-changed")).toBe(true);
+    expect(seenEventTypes.has("trade:route-created")).toBe(true);
+    expect(world.tradeRoutes.length).toBeGreaterThan(0);
+    // Deterministic replay produces identical state
+    let replayWorld = createInitialWorld(options);
+    for (let m = 0; m < 6; m += 1) {
+      replayWorld = advanceInitialWorldMonth(replayWorld).world;
+    }
+    expect(replayWorld).toEqual(world);
+  });
 });

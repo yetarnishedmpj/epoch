@@ -19,8 +19,31 @@ export interface SettlementUpdate {
   readonly events: readonly SettlementEvent[];
 }
 
+export type Season = "spring" | "summer" | "autumn" | "winter";
+
+export const SEASON_MULTIPLIERS: Record<
+  Season,
+  { readonly food: number; readonly wood: number }
+> = {
+  spring: { food: 1.0, wood: 1.0 },
+  summer: { food: 1.25, wood: 1.0 },
+  autumn: { food: 1.15, wood: 1.15 },
+  winter: { food: 0.7, wood: 0.85 },
+};
+
+export function getSeasonForMonth(month: number): Season {
+  const normalized = ((month - 1) % 12) + 1;
+  if (normalized <= 3) return "spring";
+  if (normalized <= 6) return "summer";
+  if (normalized <= 9) return "autumn";
+  return "winter";
+}
+
 export interface SettlementEvent {
-  readonly type: "settlement:produced" | "settlement:food-shortfall";
+  readonly type:
+    | "settlement:produced"
+    | "settlement:food-shortfall"
+    | "settlement:population-grown";
   readonly settlementId: string;
   readonly amount?: number;
 }
@@ -48,20 +71,32 @@ export function validateSettlement(settlement: Settlement): readonly string[] {
 
 export function advanceSettlementMonth(
   settlement: Settlement,
+  options?: { readonly season?: Season },
 ): SettlementUpdate {
   const errors = validateSettlement(settlement);
   if (errors.length > 0)
     throw new Error(`invalid settlement: ${errors.join(", ")}`);
+  const season = options?.season ?? "spring";
+  const mult = SEASON_MULTIPLIERS[season];
+  const foodProduced = Math.round(
+    settlement.monthlyProduction.food * mult.food,
+  );
+  const woodProduced = Math.round(
+    settlement.monthlyProduction.wood * mult.wood,
+  );
   const foodConsumed =
     Math.ceil(settlement.population / 10) * FOOD_PER_TEN_POPULATION;
-  const availableFood =
-    settlement.stock.food + settlement.monthlyProduction.food;
+  const availableFood = settlement.stock.food + foodProduced;
   const foodShortfall = Math.max(0, foodConsumed - availableFood);
+  const nextFood = Math.max(0, availableFood - foodConsumed);
+  const grew =
+    foodShortfall === 0 && season !== "winter" && nextFood >= foodConsumed * 7;
   const next: Settlement = {
     ...settlement,
+    population: settlement.population + (grew ? 1 : 0),
     stock: {
-      food: Math.max(0, availableFood - foodConsumed),
-      wood: settlement.stock.wood + settlement.monthlyProduction.wood,
+      food: nextFood,
+      wood: settlement.stock.wood + woodProduced,
     },
   };
   const events: SettlementEvent[] = [
@@ -72,6 +107,12 @@ export function advanceSettlementMonth(
       type: "settlement:food-shortfall",
       settlementId: settlement.id,
       amount: foodShortfall,
+    });
+  if (grew)
+    events.push({
+      type: "settlement:population-grown",
+      settlementId: settlement.id,
+      amount: 1,
     });
   return { settlement: next, foodConsumed, foodShortfall, events };
 }

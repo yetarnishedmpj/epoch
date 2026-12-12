@@ -3,6 +3,7 @@ import {
   createDiplomaticRelation,
   createSettlement,
   executeTradeRoutes,
+  getSeasonForMonth,
   type DiplomacyEvent,
   type DiplomaticRelation,
   type Settlement,
@@ -28,6 +29,7 @@ import {
   type WorldMap,
 } from "@epoch/generation";
 import { createArmy, type Army, type BattleEvent } from "@epoch/wartable";
+import { runAutonomousFactionAi } from "./ai-planner.js";
 
 export interface Civilization {
   readonly id: string;
@@ -295,11 +297,12 @@ export function advanceInitialWorldMonth(
   world: InitialWorld,
 ): WorldMonthUpdate {
   const tick = world.tick + 1;
+  const season = getSeasonForMonth(world.date.month);
   const settlements: WorldSettlement[] = [];
   const shortfallSettlements = new Set<string>();
   const events: WorldEvent<InitialWorldEvent>[] = [];
   for (const settlement of world.settlements) {
-    const update = advanceSettlementMonth(settlement);
+    const update = advanceSettlementMonth(settlement, { season });
     settlements.push({ ...update.settlement, location: settlement.location });
     for (const [eventIndex, event] of update.events.entries()) {
       if (event.type === "settlement:food-shortfall")
@@ -352,14 +355,22 @@ export function advanceInitialWorldMonth(
       });
     }
   }
+  const nextWorldBase: InitialWorld = {
+    ...world,
+    tick,
+    revision: world.revision + 1,
+    date: advanceMonths(world.date),
+    settlements: tradedSettlements,
+    characters,
+  };
+  const ai = runAutonomousFactionAi(nextWorldBase, tick);
+  events.push(...ai.events);
   return {
     world: {
-      ...world,
-      tick,
-      revision: world.revision + 1,
-      date: advanceMonths(world.date),
-      settlements: tradedSettlements,
-      characters,
+      ...nextWorldBase,
+      relations: ai.relations,
+      tradeRoutes: ai.tradeRoutes,
+      armies: ai.armies,
     },
     events,
   };
