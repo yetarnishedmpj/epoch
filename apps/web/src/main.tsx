@@ -632,8 +632,8 @@ function App(): React.JSX.Element {
               <div className="chip-row">
                 <span className="hint-chip">
                   {mapRenderer === "3d"
-                    ? "Drag to orbit • Scroll to zoom • Click any keep or hex"
-                    : "Click any settlement or hex to inspect"}
+                    ? "Drag to orbit • Scroll to zoom • Click any keep or region"
+                    : "Click any settlement or region to inspect"}
                 </span>
                 {mapRenderer === "3d" ? (
                   <button
@@ -647,7 +647,7 @@ function App(): React.JSX.Element {
               </div>
               {selectedTile ? (
                 <span className="tile-chip">
-                  Hex ({selectedTile.q}, {selectedTile.r}) —{" "}
+                  Region ({selectedTile.q}, {selectedTile.r}) —{" "}
                   <strong>{selectedTile.terrain}</strong>
                   {selectedTile.resource ? ` • ${selectedTile.resource}` : ""}
                   {selectedTile.river ? " • river" : ""}

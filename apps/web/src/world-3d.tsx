@@ -295,13 +295,17 @@ export function World3DMap({
     handle.tileMaterials.clear();
     handle.settlementMaterials.clear();
 
-    const hexGeo = new THREE.CylinderGeometry(
-      HEX_RADIUS * 0.96,
-      HEX_RADIUS * 0.96,
-      1,
-      6,
-    );
-    disposables.push(hexGeo);
+    // Smooth organic mound profile (y: 0 -> 1) with no sharp edges
+    const moundProfile = [
+      new THREE.Vector2(HEX_RADIUS * 1.06, 0),
+      new THREE.Vector2(HEX_RADIUS * 1.04, 0.42),
+      new THREE.Vector2(HEX_RADIUS * 0.94, 0.72),
+      new THREE.Vector2(HEX_RADIUS * 0.72, 0.92),
+      new THREE.Vector2(HEX_RADIUS * 0.38, 0.99),
+      new THREE.Vector2(0, 1),
+    ];
+    const terrainGeo = new THREE.LatheGeometry(moundProfile, 32);
+    disposables.push(terrainGeo);
 
     const tileByCoord = new Map(tiles.map((t) => [`${t.q},${t.r}`, t]));
 
@@ -310,15 +314,15 @@ export function World3DMap({
       const h = tileHeight(tile);
       const mat = new THREE.MeshStandardMaterial({
         color: TERRAIN_COLOR[tile.terrain],
-        roughness: tile.terrain === "ocean" ? 0.22 : 0.84,
-        metalness: tile.terrain === "ocean" ? 0.18 : 0.04,
+        roughness: tile.terrain === "ocean" ? 0.2 : 0.86,
+        metalness: tile.terrain === "ocean" ? 0.18 : 0.03,
       });
       disposables.push(mat);
       handle.tileMaterials.set(`${tile.q},${tile.r}`, mat);
 
-      const mesh = new THREE.Mesh(hexGeo, mat);
+      const mesh = new THREE.Mesh(terrainGeo, mat);
       mesh.scale.set(1, h, 1);
-      mesh.position.set(x, h / 2, z);
+      mesh.position.set(x, 0, z);
       mesh.receiveShadow = true;
       mesh.castShadow = tile.terrain !== "ocean";
       mesh.userData = { tile };
@@ -326,10 +330,10 @@ export function World3DMap({
       handle.worldGroup.add(mesh);
 
       if (tile.terrain === "forest") {
-        const treeGeo = new THREE.ConeGeometry(0.18, 0.54, 6);
+        const treeGeo = new THREE.SphereGeometry(0.22, 16, 12);
         const treeMat = new THREE.MeshStandardMaterial({
           color: 0x1b4523,
-          roughness: 0.8,
+          roughness: 0.82,
         });
         disposables.push(treeGeo, treeMat);
         for (const [ox, oz] of [
@@ -338,21 +342,23 @@ export function World3DMap({
           [0.04, -0.28],
         ]) {
           const tree = new THREE.Mesh(treeGeo, treeMat);
-          tree.position.set(x + ox!, h + 0.27, z + oz!);
+          tree.scale.set(1, 1.25, 1);
+          tree.position.set(x + ox!, h + 0.14, z + oz!);
           tree.castShadow = true;
           handle.worldGroup.add(tree);
         }
       }
 
       if (tile.terrain === "mountains") {
-        const capGeo = new THREE.ConeGeometry(0.42, 0.58, 6);
+        const capGeo = new THREE.SphereGeometry(0.42, 20, 14);
         const capMat = new THREE.MeshStandardMaterial({
           color: 0xe3ebf0,
           roughness: 0.65,
         });
         disposables.push(capGeo, capMat);
         const cap = new THREE.Mesh(capGeo, capMat);
-        cap.position.set(x, h + 0.28, z);
+        cap.scale.set(1.05, 0.85, 1.05);
+        cap.position.set(x, h + 0.06, z);
         cap.castShadow = true;
         handle.worldGroup.add(cap);
       }
@@ -388,13 +394,13 @@ export function World3DMap({
       const baseY = tile ? tileHeight(tile) : 0.4;
       const color = CIV_COLOR[settlement.civilizationId] ?? 0xd8b569;
 
-      const baseGeo = new THREE.BoxGeometry(0.66, 0.36, 0.66);
+      const baseGeo = new THREE.CylinderGeometry(0.36, 0.42, 0.36, 24);
       const baseMat = new THREE.MeshStandardMaterial({
         color: 0xbfb49b,
-        roughness: 0.7,
+        roughness: 0.68,
       });
-      const towerGeo = new THREE.CylinderGeometry(0.18, 0.22, 0.5, 6);
-      const roofGeo = new THREE.ConeGeometry(0.26, 0.32, 6);
+      const towerGeo = new THREE.CylinderGeometry(0.19, 0.23, 0.48, 24);
+      const roofGeo = new THREE.SphereGeometry(0.24, 24, 16);
       const factionMat = new THREE.MeshStandardMaterial({
         color,
         roughness: 0.4,
@@ -403,21 +409,22 @@ export function World3DMap({
       handle.settlementMaterials.set(settlement.id, factionMat);
 
       const base = new THREE.Mesh(baseGeo, baseMat);
-      base.position.set(x, baseY + 0.18, z);
+      base.position.set(x, baseY + 0.14, z);
       base.castShadow = true;
       base.userData = { settlementId: settlement.id };
       handle.clickableMeshes.push(base);
       handle.worldGroup.add(base);
 
       const tower = new THREE.Mesh(towerGeo, baseMat);
-      tower.position.set(x, baseY + 0.5, z);
+      tower.position.set(x, baseY + 0.46, z);
       tower.castShadow = true;
       tower.userData = { settlementId: settlement.id };
       handle.clickableMeshes.push(tower);
       handle.worldGroup.add(tower);
 
       const roof = new THREE.Mesh(roofGeo, factionMat);
-      roof.position.set(x, baseY + 0.88, z);
+      roof.scale.set(1, 1.15, 1);
+      roof.position.set(x, baseY + 0.74, z);
       roof.castShadow = true;
       roof.userData = { settlementId: settlement.id };
       handle.clickableMeshes.push(roof);
@@ -435,12 +442,12 @@ export function World3DMap({
       const { x, z } = axialToWorld(army.location.q, army.location.r);
       const tile = tileByCoord.get(`${army.location.q},${army.location.r}`);
       const baseY = tile ? tileHeight(tile) : 0.4;
-      const poleGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.65, 6);
+      const poleGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.65, 12);
       const poleMat = new THREE.MeshStandardMaterial({ color: 0xe6d6b5 });
-      const bannerGeo = new THREE.ConeGeometry(0.18, 0.42, 4);
+      const bannerGeo = new THREE.SphereGeometry(0.16, 16, 12);
       const bannerMat = new THREE.MeshStandardMaterial({
         color: CIV_COLOR[army.civilizationId] ?? 0xd8b569,
-        roughness: 0.45,
+        roughness: 0.4,
       });
       disposables.push(poleGeo, poleMat, bannerGeo, bannerMat);
       const pole = new THREE.Mesh(poleGeo, poleMat);
@@ -449,6 +456,7 @@ export function World3DMap({
       handle.worldGroup.add(pole);
 
       const banner = new THREE.Mesh(bannerGeo, bannerMat);
+      banner.scale.set(1, 1.35, 1);
       banner.position.set(x + 0.46, baseY + 0.68, z - 0.38);
       banner.castShadow = true;
       handle.worldGroup.add(banner);

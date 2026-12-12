@@ -44,15 +44,6 @@ function axialToPixel(q: number, r: number): { x: number; y: number } {
   };
 }
 
-function hexVertices(cx: number, cy: number, radius: number): number[] {
-  const points: number[] = [];
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (Math.PI / 180) * (60 * i - 30);
-    points.push(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle));
-  }
-  return points;
-}
-
 export function PixiHexMap({
   tiles,
   rivers = [],
@@ -107,22 +98,23 @@ export function PixiHexMap({
           (settlement !== undefined &&
             settlement.id === selectedSettlementId) ||
           `${tile.q},${tile.r}` === selectedTileKey;
-        const hex = new Graphics();
-        hex
-          .poly(hexVertices(x, y, HEX_SIZE - 1.5))
+        const region = new Graphics();
+        region
+          .circle(x, y, HEX_SIZE * 0.94)
           .fill(TERRAIN_COLOR[tile.terrain])
           .stroke({
             width: isSelected ? 2.8 : 1.2,
             color: isSelected ? 0xf5d782 : 0x0e1917,
+            alpha: isSelected ? 1 : 0.45,
           });
-        hex.eventMode = "static";
-        hex.cursor = "pointer";
+        region.eventMode = "static";
+        region.cursor = "pointer";
         if (settlement) {
-          hex.on("pointerdown", () => onSelectRef.current(settlement.id));
+          region.on("pointerdown", () => onSelectRef.current(settlement.id));
         } else {
-          hex.on("pointerdown", () => onSelectTileRef.current?.(tile));
+          region.on("pointerdown", () => onSelectTileRef.current?.(tile));
         }
-        layer.addChild(hex);
+        layer.addChild(region);
       }
 
       for (const river of rivers) {
@@ -171,7 +163,7 @@ export function PixiHexMap({
         const { x, y } = axialToPixel(army.location.q, army.location.r);
         const pennant = new Graphics();
         pennant
-          .poly([x + 12, y - 14, x + 22, y - 9, x + 12, y - 4])
+          .circle(x + 14, y - 10, 5.2)
           .fill(CIV_COLOR[army.civilizationId] ?? 0xd8b569)
           .stroke({ width: 1.5, color: 0x0e1917 });
         layer.addChild(pennant);
