@@ -299,7 +299,8 @@ export async function executeWorldCommand(
     | "world:resolve-battle"
     | "world:move-army"
     | "world:rest-army"
-    | "world:create-trade-route",
+    | "world:create-trade-route"
+    | "world:god-power",
   payload: Record<string, unknown>,
 ): Promise<{
   readonly world: WorldReadModel;

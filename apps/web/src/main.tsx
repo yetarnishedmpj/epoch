@@ -32,6 +32,52 @@ const PLAYER_ID = "local-player";
 
 type MapRenderer = "3d" | "2d";
 type InspectorTab = "settlement" | "characters" | "war" | "chronicle";
+type GodBrush =
+  | {
+      readonly id: string;
+      readonly kind: "terrain";
+      readonly terrain: "plains" | "forest" | "hills" | "mountains" | "ocean";
+      readonly label: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "power";
+      readonly power:
+        | "blessing"
+        | "meteor"
+        | "plague"
+        | "found_settlement"
+        | "spawn_army";
+      readonly label: string;
+    };
+
+const GOD_BRUSHES: readonly GodBrush[] = [
+  { id: "plains", kind: "terrain", terrain: "plains", label: "Plains" },
+  { id: "forest", kind: "terrain", terrain: "forest", label: "Forest" },
+  { id: "hills", kind: "terrain", terrain: "hills", label: "Hills" },
+  {
+    id: "mountains",
+    kind: "terrain",
+    terrain: "mountains",
+    label: "Mountains",
+  },
+  { id: "ocean", kind: "terrain", terrain: "ocean", label: "Ocean" },
+  { id: "blessing", kind: "power", power: "blessing", label: "Blessing" },
+  { id: "meteor", kind: "power", power: "meteor", label: "Meteor" },
+  { id: "plague", kind: "power", power: "plague", label: "Plague" },
+  {
+    id: "found_settlement",
+    kind: "power",
+    power: "found_settlement",
+    label: "Found Town",
+  },
+  {
+    id: "spawn_army",
+    kind: "power",
+    power: "spawn_army",
+    label: "Raise Army",
+  },
+];
 
 const MODE_OPTIONS: readonly {
   readonly id: PlayerMode;
@@ -155,6 +201,9 @@ function formatEvent(event: ChronicleEvent): string {
   if (event.type === "trade:blocked") {
     return `Trade route ${String(payload.routeId)} blocked by war.`;
   }
+  if (event.type.startsWith("god:")) {
+    return String(payload.detail ?? event.type);
+  }
   return `${event.type}`;
 }
 
@@ -184,6 +233,7 @@ function App(): React.JSX.Element {
   const [joinCode, setJoinCode] = useState("");
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [resetCameraSignal, setResetCameraSignal] = useState(0);
+  const [godBrush, setGodBrush] = useState<GodBrush | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -344,6 +394,7 @@ function App(): React.JSX.Element {
 
   async function handleModeChange(nextMode: PlayerMode): Promise<void> {
     setPlayerMode(nextMode);
+    if (nextMode !== "god") setGodBrush(null);
     if (nextMode === "character") setActiveTab("characters");
     if (nextMode === "observer") setActiveTab("chronicle");
     if (!activeWorld) return;
@@ -395,7 +446,8 @@ function App(): React.JSX.Element {
       | "world:resolve-battle"
       | "world:move-army"
       | "world:rest-army"
-      | "world:create-trade-route",
+      | "world:create-trade-route"
+      | "world:god-power",
     payload: Record<string, unknown>,
     notice: string,
   ): Promise<void> {
@@ -460,6 +512,35 @@ function App(): React.JSX.Element {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function handleRegionClick(tile: HexTile): Promise<void> {
+    if (playerMode === "god" && godBrush) {
+      if (godBrush.kind === "terrain") {
+        await handleCommand(
+          "world:god-power",
+          {
+            power: "sculpt_terrain",
+            q: tile.q,
+            r: tile.r,
+            terrain: godBrush.terrain,
+          },
+          `Sculpted (${tile.q}, ${tile.r}) into ${godBrush.label}.`,
+        );
+      } else {
+        await handleCommand(
+          "world:god-power",
+          {
+            power: godBrush.power,
+            q: tile.q,
+            r: tile.r,
+          },
+          `Cast ${godBrush.label} at (${tile.q}, ${tile.r}).`,
+        );
+      }
+      return;
+    }
+    setSelectedTile(tile);
   }
 
   const canAdvance = playerMode === "god" || playerMode === "ruler";
@@ -608,8 +689,22 @@ function App(): React.JSX.Element {
                   selectedTile ? `${selectedTile.q},${selectedTile.r}` : null
                 }
                 resetCameraSignal={resetCameraSignal}
-                onSelectTile={(tile) => setSelectedTile(tile)}
+                onSelectTile={(tile) => void handleRegionClick(tile)}
                 onSelectSettlement={(id) => {
+                  const settlement = activeWorld.settlements.find(
+                    (s) => s.id === id,
+                  );
+                  if (playerMode === "god" && godBrush && settlement) {
+                    const tile = activeWorld.continent.tiles.find(
+                      (t) =>
+                        t.q === settlement.location.q &&
+                        t.r === settlement.location.r,
+                    );
+                    if (tile) {
+                      void handleRegionClick(tile);
+                      return;
+                    }
+                  }
                   setSelectedSettlementId(id);
                   setSelectedTile(null);
                   const resident = activeWorld.characters.find(
@@ -629,8 +724,22 @@ function App(): React.JSX.Element {
                 selectedTileKey={
                   selectedTile ? `${selectedTile.q},${selectedTile.r}` : null
                 }
-                onSelectTile={(tile) => setSelectedTile(tile)}
+                onSelectTile={(tile) => void handleRegionClick(tile)}
                 onSelectSettlement={(id) => {
+                  const settlement = activeWorld.settlements.find(
+                    (s) => s.id === id,
+                  );
+                  if (playerMode === "god" && godBrush && settlement) {
+                    const tile = activeWorld.continent.tiles.find(
+                      (t) =>
+                        t.q === settlement.location.q &&
+                        t.r === settlement.location.r,
+                    );
+                    if (tile) {
+                      void handleRegionClick(tile);
+                      return;
+                    }
+                  }
                   setSelectedSettlementId(id);
                   setSelectedTile(null);
                   const resident = activeWorld.characters.find(
@@ -641,6 +750,44 @@ function App(): React.JSX.Element {
                 }}
               />
             )}
+
+            {playerMode === "god" ? (
+              <div
+                className="god-dock"
+                role="toolbar"
+                aria-label="God Powers Toolbar"
+              >
+                <span className="god-dock-title">God Powers</span>
+                {GOD_BRUSHES.map((brush) => (
+                  <button
+                    key={brush.id}
+                    type="button"
+                    disabled={busy}
+                    className={
+                      godBrush?.id === brush.id
+                        ? `god-btn active ${brush.id}`
+                        : `god-btn ${brush.id}`
+                    }
+                    onClick={() =>
+                      setGodBrush((prev) =>
+                        prev?.id === brush.id ? null : brush,
+                      )
+                    }
+                  >
+                    {brush.label}
+                  </button>
+                ))}
+                {godBrush ? (
+                  <button
+                    type="button"
+                    className="god-btn"
+                    onClick={() => setGodBrush(null)}
+                  >
+                    Inspect
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
 
             <div className="viewport-overlay-bottom">
               <div className="chip-row">

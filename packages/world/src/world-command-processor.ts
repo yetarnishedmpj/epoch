@@ -10,13 +10,14 @@ import {
   type CommandOutcome,
   type CommandProcessorState,
 } from "@epoch/core";
-import { hexDistance } from "@epoch/generation";
+import { hexDistance, type Terrain } from "@epoch/generation";
 import {
   moveArmy,
   resolveBattle,
   restArmy,
   type BattleTerrain,
 } from "@epoch/wartable";
+import { applyGodPower, type GodPowerPayload } from "./god-powers.js";
 import {
   advanceInitialWorldMonth,
   type InitialWorld,
@@ -29,6 +30,15 @@ export const RESOLVE_BATTLE_COMMAND = "world:resolve-battle";
 export const MOVE_ARMY_COMMAND = "world:move-army";
 export const REST_ARMY_COMMAND = "world:rest-army";
 export const CREATE_TRADE_ROUTE_COMMAND = "world:create-trade-route";
+export const GOD_POWER_COMMAND = "world:god-power";
+
+const VALID_TERRAINS = new Set<Terrain>([
+  "ocean",
+  "plains",
+  "forest",
+  "hills",
+  "mountains",
+]);
 
 export interface WorldCommandExecution {
   readonly outcome: CommandOutcome;
@@ -197,9 +207,64 @@ export class InitialWorldCommandProcessor {
         );
         return fromOk && toOk ? undefined : "trade settlement not found";
       }
+      if (candidate.type === GOD_POWER_COMMAND) {
+        if (!isRecord(candidate.payload)) return "invalid god-power payload";
+        const p = candidate.payload;
+        if (
+          typeof p.power !== "string" ||
+          typeof p.q !== "number" ||
+          typeof p.r !== "number"
+        ) {
+          return "invalid god-power coordinates or power";
+        }
+        const tile = this.world.continent.tiles.find(
+          (t) => t.q === p.q && t.r === p.r,
+        );
+        if (!tile) return "target region not found";
+        if (p.power === "sculpt_terrain") {
+          if (
+            typeof p.terrain !== "string" ||
+            !VALID_TERRAINS.has(p.terrain as Terrain)
+          ) {
+            return "invalid terrain for sculpt_terrain";
+          }
+          return undefined;
+        }
+        if (p.power === "found_settlement" || p.power === "spawn_army") {
+          if (tile.terrain === "ocean")
+            return `cannot ${p.power === "found_settlement" ? "found a settlement" : "spawn an army"} on ocean`;
+          if (
+            p.power === "found_settlement" &&
+            this.world.settlements.some(
+              (s) => s.location.q === p.q && s.location.r === p.r,
+            )
+          ) {
+            return "a settlement already stands on this region";
+          }
+          return undefined;
+        }
+        if (
+          p.power === "blessing" ||
+          p.power === "meteor" ||
+          p.power === "plague"
+        ) {
+          return undefined;
+        }
+        return `unsupported god power: ${p.power}`;
+      }
       return `unsupported command type: ${candidate.type}`;
     });
     if (!outcome.accepted) return { outcome, world: this.world, events: [] };
+
+    if (command.type === GOD_POWER_COMMAND) {
+      const update = applyGodPower(
+        this.world,
+        command.id,
+        command.payload as GodPowerPayload,
+      );
+      this.world = update.world;
+      return { outcome, world: this.world, events: update.events };
+    }
 
     if (command.type === ADVANCE_MONTH_COMMAND) {
       const update = advanceInitialWorldMonth(this.world);

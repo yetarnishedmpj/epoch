@@ -567,3 +567,58 @@ select:focus-visible {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(216, 181, 105, 0.55);
 }
+
+.god-dock {
+  position: absolute;
+  left: 0.85rem;
+  right: 0.85rem;
+  bottom: 3.1rem;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 10px;
+  background: rgba(10, 20, 22, 0.84);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(216, 181, 105, 0.35);
+}
+.god-dock-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #f3cf7a;
+  margin-right: 0.25rem;
+}
+.god-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 36, 34, 0.88);
+  color: #e4ede9;
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 0.28rem 0.58rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+.god-btn:hover:not(:disabled) {
+  border-color: #f3cf7a;
+  background: rgba(42, 66, 58, 0.95);
+}
+.god-btn.active {
+  border-color: #f7db88;
+  background: #8a5c1b;
+  color: #fff9eb;
+  box-shadow: 0 0 10px rgba(243, 207, 122, 0.35);
+}
+.god-btn.meteor.active,
+.god-btn.plague.active {
+  background: #7c2d23;
+  border-color: #f08a6d;
+}
+.god-btn.blessing.active {
+  background: #276347;
+  border-color: #7ee0ad;
+}

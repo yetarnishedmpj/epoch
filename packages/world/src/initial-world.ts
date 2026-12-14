@@ -60,6 +60,19 @@ export interface TradeRouteCreatedEvent {
   readonly amount: number;
 }
 
+export interface GodPowerEvent {
+  readonly type:
+    | "god:terrain-sculpted"
+    | "god:blessing-bestowed"
+    | "god:meteor-struck"
+    | "god:plague-unleashed"
+    | "god:settlement-founded"
+    | "god:army-spawned";
+  readonly q: number;
+  readonly r: number;
+  readonly detail: string;
+}
+
 export type InitialWorldEvent =
   | SettlementEvent
   | CharacterEvent
@@ -68,7 +81,8 @@ export type InitialWorldEvent =
   | BattleEvent
   | ArmyMovedEvent
   | ArmyRestedEvent
-  | TradeRouteCreatedEvent;
+  | TradeRouteCreatedEvent
+  | GodPowerEvent;
 
 export interface InitialWorld {
   readonly id: string;

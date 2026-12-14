@@ -13,6 +13,7 @@ import {
   ADVANCE_MONTH_COMMAND,
   CREATE_TRADE_ROUTE_COMMAND,
   DIPLOMACY_ACTION_COMMAND,
+  GOD_POWER_COMMAND,
   MOVE_ARMY_COMMAND,
   RESOLVE_BATTLE_COMMAND,
   REST_ARMY_COMMAND,
@@ -121,6 +122,48 @@ const worldCommandBodySchema = z.discriminatedUnion("type", [
       resource: z.enum(["food", "wood"]),
       amount: z.number().int().positive(),
     }),
+  }),
+  z.object({
+    commandId: z.string().trim().min(1).max(128).optional(),
+    expectedRevision: z.number().int().positive().optional(),
+    playerId: z.string().trim().min(1).max(128).optional(),
+    type: z.literal(GOD_POWER_COMMAND),
+    payload: z.discriminatedUnion("power", [
+      z.object({
+        power: z.literal("sculpt_terrain"),
+        q: z.number().int(),
+        r: z.number().int(),
+        terrain: z.enum(["ocean", "plains", "forest", "hills", "mountains"]),
+      }),
+      z.object({
+        power: z.literal("blessing"),
+        q: z.number().int(),
+        r: z.number().int(),
+      }),
+      z.object({
+        power: z.literal("meteor"),
+        q: z.number().int(),
+        r: z.number().int(),
+      }),
+      z.object({
+        power: z.literal("plague"),
+        q: z.number().int(),
+        r: z.number().int(),
+      }),
+      z.object({
+        power: z.literal("found_settlement"),
+        q: z.number().int(),
+        r: z.number().int(),
+        civilizationId: z.string().trim().min(1).optional(),
+        name: z.string().trim().min(1).max(64).optional(),
+      }),
+      z.object({
+        power: z.literal("spawn_army"),
+        q: z.number().int(),
+        r: z.number().int(),
+        civilizationId: z.string().trim().min(1).optional(),
+      }),
+    ]),
   }),
 ]);
 

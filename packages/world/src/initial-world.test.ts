@@ -5,6 +5,7 @@ import {
   branchTimelineFromSnapshot,
   createInitialWorld,
   DIPLOMACY_ACTION_COMMAND,
+  GOD_POWER_COMMAND,
   InitialWorldCommandProcessor,
   replayInitialWorld,
   RESOLVE_BATTLE_COMMAND,
@@ -308,5 +309,64 @@ describe("initial world assembly", () => {
       replayWorld = advanceInitialWorldMonth(replayWorld).world;
     }
     expect(replayWorld).toEqual(world);
+  });
+
+  it("executes WorldBox-inspired God Powers deterministically", () => {
+    const initial = createInitialWorld(options);
+    const processor = new InitialWorldCommandProcessor(initial);
+    const landTile = initial.continent.tiles.find(
+      (t) =>
+        t.terrain !== "ocean" &&
+        !initial.settlements.some(
+          (s) => s.location.q === t.q && s.location.r === t.r,
+        ),
+    )!;
+
+    const sculpted = processor.execute({
+      id: "god-sculpt",
+      worldId: initial.id,
+      type: GOD_POWER_COMMAND,
+      payload: {
+        power: "sculpt_terrain",
+        q: landTile.q,
+        r: landTile.r,
+        terrain: "mountains",
+      },
+    });
+    expect(sculpted.outcome.accepted).toBe(true);
+    expect(
+      sculpted.world.continent.tiles.find(
+        (t) => t.q === landTile.q && t.r === landTile.r,
+      )?.terrain,
+    ).toBe("mountains");
+
+    const founded = processor.execute({
+      id: "god-found",
+      worldId: initial.id,
+      type: GOD_POWER_COMMAND,
+      payload: {
+        power: "found_settlement",
+        q: landTile.q,
+        r: landTile.r,
+        name: "Skyhold",
+      },
+    });
+    expect(founded.outcome.accepted).toBe(true);
+    expect(founded.world.settlements.some((s) => s.name === "Skyhold")).toBe(
+      true,
+    );
+
+    const meteor = processor.execute({
+      id: "god-meteor",
+      worldId: initial.id,
+      type: GOD_POWER_COMMAND,
+      payload: {
+        power: "meteor",
+        q: landTile.q,
+        r: landTile.r,
+      },
+    });
+    expect(meteor.outcome.accepted).toBe(true);
+    expect(meteor.events[0]?.type).toBe("god:meteor-struck");
   });
 });
